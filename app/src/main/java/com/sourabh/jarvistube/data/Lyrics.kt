@@ -65,13 +65,17 @@ object LyricsRepo {
         val good = matching()
         if (good.isEmpty()) return null
         fun diff(h: Hit) = if (lengthSec > 0) kotlin.math.abs(h.duration - lengthSec) else 0.0
+        // The lyrics' own timings must fit this song: some uploads carry another version's timings
+        // under the wrong length (a "2 min" entry whose lines run to 5:29).
+        fun lastLineSec(h: Hit) = STAMP.findAll(h.synced.orEmpty()).maxOfOrNull { it.groupValues[1].toLong() * 60 + it.groupValues[2].toLong() } ?: 0L
+        fun fits(h: Hit) = h.synced != null && (lengthSec <= 0 || lastLineSec(h) in (lengthSec / 2)..(lengthSec + 5))
         // Timed lyrics that fit the length, English letters before Hindi/Punjabi script, closest length.
         fun native(h: Hit) = (h.synced ?: h.plain).orEmpty().any { it.code in 0x0900..0x0DFF }
         val best = good.sortedWith(
-            compareBy<Hit>({ it.synced == null }, { lengthSec > 0 && diff(it) > 4 }, { native(it) }, { diff(it) })
+            compareBy<Hit>({ !fits(it) }, { it.synced == null }, { lengthSec > 0 && diff(it) > 4 }, { native(it) }, { diff(it) })
         ).first()
         // Timings from another version (a different length) would drift: those show untimed.
-        val timed = best.synced != null && (lengthSec <= 0 || diff(best) <= 6)
+        val timed = fits(best) && (lengthSec <= 0 || diff(best) <= 8)
         val lines = if (timed) parseLrc(best.synced!!)
         else (best.plain ?: best.synced?.let { lrc -> parseLrc(lrc).joinToString("\n") { it.text } })
             ?.lines()?.map { it.trim() }?.filter { it.isNotEmpty() }?.map { LyricLine(-1, it) }
