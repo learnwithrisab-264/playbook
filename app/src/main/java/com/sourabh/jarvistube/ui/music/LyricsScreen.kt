@@ -82,7 +82,19 @@ import kotlinx.coroutines.delay
 @Composable
 private fun rememberLyrics(song: VideoItem): Lyrics? =
     produceState<Lyrics?>(null, song.url) {
-        value = LyricsRepo.forSong(song) ?: Lyrics(emptyList(), synced = false)
+        // Songs from shelves and mixes often come without a length: wait (briefly) for the player's.
+        var length = song.durationSec
+        if (length <= 0) {
+            repeat(20) {
+                val p = Graph.player.player
+                if (Graph.player.now.value?.video?.url == song.url && p.duration > 0) {
+                    length = p.duration / 1000
+                    return@repeat
+                }
+                delay(200)
+            }
+        }
+        value = LyricsRepo.forSong(song, length) ?: Lyrics(emptyList(), synced = false)
     }.value
 
 /** The player's position, read often enough that lines change right on the beat. */

@@ -20,76 +20,146 @@ data class Lyrics(val lines: List<LyricLine>, val synced: Boolean)
 object LyricsRepo {
     private val cache = HashMap<String, Lyrics?>()
 
-    suspend fun forSong(song: VideoItem): Lyrics? {
+    /**
+     * Lyrics for [song]. [lengthSec] is the song's real length (from the player when the list
+     * didn't give one): timed lyrics are only used when they fit it, so they stay in sync.
+     */
+    suspend fun forSong(song: VideoItem, lengthSec: Long = song.durationSec): Lyrics? {
         if (cache.containsKey(song.url)) return cache[song.url]
-        val found = withContext(Dispatchers.IO) { runCatching { load(song) }.getOrNull() }
+        val found = withContext(Dispatchers.IO) { runCatching { load(song, lengthSec) }.getOrNull() }
         cache[song.url] = found
         return found
     }
 
-    private fun load(song: VideoItem): Lyrics? {
-        val title = cleanTitle(song.title)
-        val artist = song.channel.split(",", "&", " x ", " X ", " feat", " ft.").first().trim()
-        val hits = search(title, artist).ifEmpty { search(title, null) }
-        if (hits.isEmpty()) return null
-        // The one whose length is closest to this song's, preferring timed lyrics.
-        // Among those that fit the song, lyrics in English letters win (as Spotify shows Hindi
-        // and Punjabi songs), then the closest length.
+    private class Hit(val id: Long, val track: String, val artist: String, val duration: Double, val synced: String?, val plain: String?)
+
+    /**
+     * Finds the right song on LRCLIB, never just one with the same name: the title AND an artist
+     * must match ("Forever" by Jas Dhaliwal never gets "FOREVER, forever" by San Holo). Titles like
+     * "Arijit Singh - Kesariya | Brahmastra" are tried part by part. No match = no lyrics, which
+     * beats wrong ones.
+     */
+    private fun load(song: VideoItem, lengthSec: Long): Lyrics? {
+        val artists = splitArtists(song.channel)
+        val forms = titleForms(song.title, artists)
+        if (forms.isEmpty()) return null
+        val seen = HashSet<Long>()
+        val hits = ArrayList<Hit>()
+        fun add(list: List<Hit>) = list.forEach { if (seen.add(it.id)) hits += it }
+        fun matching() = hits.filter { h ->
+            forms.any { f -> titleOk(f, h.track) && norm(f) != norm(h.artist) } && artistOk(artists, h.artist, song.title)
+        }
+        // 1. Title with each listed artist.
+        run {
+            for (f in forms.take(2)) for (a in artists.take(3)) {
+                add(search(track = f, artist = a))
+                if (matching().isNotEmpty()) return@run
+            }
+        }
+        // 2. Free text "title artist", then the title alone (still checked against the artist).
+        if (matching().isEmpty()) for (f in forms.take(3)) {
+            add(search(q = (f + " " + artists.firstOrNull().orEmpty()).trim()))
+            add(search(track = f))
+            if (matching().isNotEmpty()) break
+        }
+        val good = matching()
+        if (good.isEmpty()) return null
+        fun diff(h: Hit) = if (lengthSec > 0) kotlin.math.abs(h.duration - lengthSec) else 0.0
+        // Timed lyrics that fit the length, English letters before Hindi/Punjabi script, closest length.
         fun native(h: Hit) = (h.synced ?: h.plain).orEmpty().any { it.code in 0x0900..0x0DFF }
-        val best = hits.sortedWith(
-            compareBy<Hit>(
-                { it.synced == null },
-                { kotlin.math.abs(it.duration - song.durationSec) > 4 },
-                { native(it) },
-                { kotlin.math.abs(it.duration - song.durationSec) }
-            )
+        val best = good.sortedWith(
+            compareBy<Hit>({ it.synced == null }, { lengthSec > 0 && diff(it) > 4 }, { native(it) }, { diff(it) })
         ).first()
-        val raw = best.synced?.let(::parseLrc) ?: best.plain?.lines()?.filter { it.isNotBlank() }?.map { LyricLine(-1, it.trim()) }
-            ?: return null
-        if (raw.none { it.text.isNotBlank() }) return null
-        return Lyrics(raw, synced = best.synced != null)
+        // Timings from another version (a different length) would drift: those show untimed.
+        val timed = best.synced != null && (lengthSec <= 0 || diff(best) <= 6)
+        val lines = if (timed) parseLrc(best.synced!!)
+        else (best.plain ?: best.synced?.let { lrc -> parseLrc(lrc).joinToString("\n") { it.text } })
+            ?.lines()?.map { it.trim() }?.filter { it.isNotEmpty() }?.map { LyricLine(-1, it) }
+        if (lines == null || lines.none { it.text.isNotBlank() }) return null
+        return Lyrics(lines, synced = timed)
     }
 
-    private class Hit(val duration: Double, val synced: String?, val plain: String?)
-
-    private fun search(title: String, artist: String?): List<Hit> {
-        val url = "https://lrclib.net/api/search".toHttpUrl().newBuilder()
-            .addQueryParameter("track_name", title)
-            .apply { if (!artist.isNullOrBlank()) addQueryParameter("artist_name", artist) }
-            .build()
+    private fun search(track: String? = null, artist: String? = null, q: String? = null): List<Hit> = runCatching {
+        val url = "https://lrclib.net/api/search".toHttpUrl().newBuilder().apply {
+            track?.let { addQueryParameter("track_name", it) }
+            artist?.let { addQueryParameter("artist_name", it) }
+            q?.let { addQueryParameter("q", it) }
+        }.build()
         val body = Graph.http.newCall(
             Request.Builder().url(url).header("User-Agent", "PlayBook (https://github.com)").build()
-        ).execute().use { if (it.isSuccessful) it.body?.string() else null } ?: return emptyList()
+        ).execute().use { if (it.isSuccessful) it.body?.string() else null } ?: return@runCatching emptyList()
         val arr = JSONArray(body)
-        return (0 until arr.length()).mapNotNull { i ->
+        (0 until arr.length()).mapNotNull { i ->
             val o = arr.optJSONObject(i) ?: return@mapNotNull null
             if (o.optBoolean("instrumental")) return@mapNotNull null
             Hit(
+                o.optLong("id"), o.optString("trackName"), o.optString("artistName"),
                 o.optDouble("duration", 0.0),
                 o.optString("syncedLyrics").takeIf { it.isNotBlank() && it != "null" },
                 o.optString("plainLyrics").takeIf { it.isNotBlank() && it != "null" }
             )
         }
+    }.getOrDefault(emptyList())
+
+    private fun norm(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
+
+    private val NOISE = Regex(
+        """\b(official|video|audio|lyrics?|lyrical|full song|song|hd|4k|remastered|music video|visualizer|with lyrics)\b""",
+        RegexOption.IGNORE_CASE
+    )
+    /** Record labels and channels aren't artists ("T-Series", "Sony Music India", "Coke Studio"). */
+    private val LABEL = Regex("music|records|series|studio|official|entertainment|films|vevo|productions", RegexOption.IGNORE_CASE)
+    private val BRACKETS = Regex("""\([^)]*\)|\[[^]]*]""")
+
+    private fun splitArtists(a: String): List<String> =
+        a.removeSuffix(" - Topic").split(Regex(""",|&| x | X |\bfeat\.?|\bft\.?| and """))
+            .map { it.trim() }.filter { it.isNotEmpty() && !LABEL.containsMatchIn(it) }
+
+    /** The title as given, and its parts ("Artist - Song | Film"), without words like "Official Video". */
+    private fun titleForms(t: String, artists: List<String>): List<String> {
+        val base = t.replace(BRACKETS, " ")
+        val parts = base.split(Regex("""\s[|\-–—]\s|\|""")).map { it.trim() }.filter { it.isNotEmpty() }
+        val out = ArrayList<String>()
+        for (p in listOf(base) + parts) {
+            val c = NOISE.replace(p, " ").replace(Regex("""\s+"""), " ").trim(' ', '-', '|')
+            if (c.isEmpty() || artists.any { norm(it) == norm(c) } || c in out) continue
+            out += c
+        }
+        return out.take(3)
     }
 
-    /** "Gehra Hua (From "Dhurandhar")" → "Gehra Hua"; drops "(feat. …)", "| …", "[Official …]". */
-    private fun cleanTitle(t: String): String =
-        t.replace(Regex("\\([^)]*\\)|\\[[^]]*]"), " ")
-            .substringBefore("|").substringBefore(" - ")
-            .replace(Regex("\\s+"), " ").trim()
-            .ifEmpty { t }
+    private fun titleOk(form: String, candidate: String): Boolean {
+        val a = norm(candidate.replace(BRACKETS, ""))
+        val b = norm(form)
+        return a.isNotEmpty() && b.isNotEmpty() && (a == b || (b.length >= 4 && (a.startsWith(b) || b.startsWith(a))))
+    }
+
+    private fun artistOk(artists: List<String>, candidate: String, title: String): Boolean {
+        val c = norm(candidate)
+        val parts = candidate.split(Regex("""[,&/;•]|feat\.?|ft\.?| x | and """)).map(::norm).filter { it.isNotEmpty() }
+        for (a in artists) {
+            val n = norm(a)
+            if (n.isEmpty()) continue
+            // Short names (EV, KR$NA) must be a whole artist; longer ones may sit in "A, B & C".
+            if (n.length < 4) { if (n in parts) return true }
+            else if (n in c || parts.any { it.length >= 4 && it in n }) return true
+        }
+        // Video titles often name the artist: "Arijit Singh - Kesariya".
+        return c.length >= 4 && c.take(8) in norm(title)
+    }
 
     private val STAMP = Regex("\\[(\\d+):(\\d+)(?:[.:](\\d+))?]")
 
     private fun parseLrc(lrc: String): List<LyricLine> =
-        lrc.lines().mapNotNull { line ->
+        lrc.lines().flatMap { line ->
+            // "[00:10.5][01:20.0] chorus" appears at each of its times.
             val stamps = STAMP.findAll(line).toList()
-            if (stamps.isEmpty()) return@mapNotNull null
+            if (stamps.isEmpty()) return@flatMap emptyList()
             val text = line.substring(stamps.last().range.last + 1).trim()
-            val m = stamps.first()
-            val frac = m.groupValues[3].let { if (it.isEmpty()) 0L else (it + "00").take(3).toLong() }
-            val ms = m.groupValues[1].toLong() * 60_000 + m.groupValues[2].toLong() * 1000 + frac
-            LyricLine(ms, text)
+            stamps.map { m ->
+                val frac = m.groupValues[3].let { if (it.isEmpty()) 0L else (it + "00").take(3).toLong() }
+                LyricLine(m.groupValues[1].toLong() * 60_000 + m.groupValues[2].toLong() * 1000 + frac, text)
+            }
         }.sortedBy { it.timeMs }
             // Empty lines stay: they mark music breaks (shown as •••).
             .dropWhile { it.text.isEmpty() }
