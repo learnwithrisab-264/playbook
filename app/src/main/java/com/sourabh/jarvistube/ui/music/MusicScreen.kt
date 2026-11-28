@@ -122,9 +122,17 @@ fun MusicScreen(bottomPadding: Dp) {
     fun open(title: String, search: String) = openWith(title) { Music.songs(search) }
 
     // Made for you: mixes from what you play here, and YouTube Music's picks for your account.
-    val mixes = remember(Music.recent.firstOrNull()?.url, Music.recent.size) { MusicForYou.localMixes() }
+    // Fresh every time you open the Music tab: YouTube Music's picks, your mixes, your year.
+    val tabActive = com.sourabh.jarvistube.ui.common.LocalTabActive.current
+    var openedAt by remember { mutableStateOf(0L) }
     val signedIn = com.sourabh.jarvistube.data.Session.isSignedIn
-    LaunchedEffect(signedIn) { MusicForYou.loadShelves() }
+    LaunchedEffect(tabActive, signedIn) {
+        if (tabActive) {
+            openedAt = System.currentTimeMillis()
+            MusicForYou.loadShelves(force = true)
+        }
+    }
+    val mixes = remember(Music.recent.firstOrNull()?.url, Music.recent.size, openedAt) { MusicForYou.localMixes() }
 
     fun play(song: VideoItem, all: List<VideoItem>, source: String) = playSong(context, song, all, source)
 
@@ -196,7 +204,7 @@ fun MusicScreen(bottomPadding: Dp) {
                     }
                 }
             }
-            item { YearCard(onOpen = { showYear = true }) }
+            item(key = "year:$openedAt") { YearCard(onOpen = { showYear = true }) }
             if (Music.recent.isNotEmpty()) {
                 item { SectionTitle("Recently played") }
                 item {

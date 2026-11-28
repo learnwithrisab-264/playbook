@@ -76,6 +76,9 @@ object LyricsRepo {
         ).first()
         // Timings from another version (a different length) would drift: those show untimed.
         val timed = fits(best) && (lengthSec <= 0 || diff(best) <= 8)
+        // Only lyrics we can stand behind: timed, and checked against this song's length.
+        // Anything less (untimed, or another version) shows nothing: wrong lyrics are worse.
+        if (!timed || lengthSec <= 0) return null
         val lines = if (timed) parseLrc(best.synced!!)
         else (best.plain ?: best.synced?.let { lrc -> parseLrc(lrc).joinToString("\n") { it.text } })
             ?.lines()?.map { it.trim() }?.filter { it.isNotEmpty() }?.map { LyricLine(-1, it) }

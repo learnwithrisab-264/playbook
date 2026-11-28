@@ -227,7 +227,7 @@ object Downloads {
         try {
             val out: File
             if (r.audioOnly) {
-                val a = Graph.player.pickAudio(r.info) ?: throw IOException("No audio stream available")
+                val a = Graph.player.pickAudio(r.info, m4aOnly = true) ?: throw IOException("No audio stream available")
                 val t = Tracker(r.key, r.video.title, clen(a.content))
                 out = File(dir, "$base.m4a")
                 val part = File(dir, "$base.m4a.part").also(temps::add)
@@ -242,7 +242,7 @@ object Downloads {
                     fetch(v.content, part, t)
                     part.renameTo(out)
                 } else {
-                    val a = Graph.player.pickAudio(r.info) ?: throw IOException("No audio stream available")
+                    val a = Graph.player.pickAudio(r.info, m4aOnly = true) ?: throw IOException("No audio stream available")
                     val cv = clen(v.content)
                     val ca = clen(a.content)
                     val t = Tracker(r.key, r.video.title, if (cv > 0 && ca > 0) cv + ca else 0)
@@ -291,7 +291,7 @@ object Downloads {
     /** What can be downloaded for this video: each MP4 resolution and audio only, with sizes. */
     fun options(info: StreamInfo): List<DlOption> {
         val player = Graph.player
-        val audio = player.pickAudio(info)
+        val audio = player.pickAudio(info, m4aOnly = true)
         val aBytes = audio?.let { clen(it.content) } ?: 0L
         val heights = (info.videoOnlyStreams + info.videoStreams)
             .filter { it.isUrl && it.height > 0 && com.sourabh.jarvistube.player.VideoCodecs.mimeOf(it) == com.sourabh.jarvistube.player.VideoCodecs.AVC }

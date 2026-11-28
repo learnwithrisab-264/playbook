@@ -39,11 +39,15 @@ object VideoCodecs {
         return synchronized(cache) { cache.getOrPut(key) { supported(mime, w, h) } }
     }
 
-    /** Lower is preferred at equal height: AVC is the most battery-friendly and compatible. */
+    /**
+     * Lower is preferred at equal height. AV1 and VP9 (only ever offered when a hardware decoder
+     * plays them, see [canPlay]) look much sharper than H.264 at the same resolution: YouTube's
+     * 480p H.264 is its lowest-quality stream. H.264 is the fallback.
+     */
     fun rank(s: VideoStream): Int = when (mimeOf(s)) {
-        AVC -> 0
+        AV1 -> 0
         VP9 -> 1
-        AV1 -> 2
+        AVC -> 2
         else -> 3
     }
 

@@ -506,6 +506,9 @@ class PlayerController(val app: Context, http: OkHttpClient) {
     fun leaveMusic() {
         if (!musicMode) return
         musicMode = false
+        // The songs' Up next belongs to the Music tab: a video starts with an empty queue.
+        queue.clear()
+        history.clear()
         applyAudioOnly()
     }
 
@@ -796,13 +799,19 @@ class PlayerController(val app: Context, http: OkHttpClient) {
         }
     }
 
-    /** Best audio for [trackId]; with no id given, the original-language track is used. */
-    fun pickAudio(info: StreamInfo, trackId: String? = null): AudioStream? {
+    /**
+     * Best audio for [trackId] (no id: the original language). For playback that is YouTube's
+     * best: Opus (~160 kbps) over AAC (128 kbps), and never the "DRC" copy whose loudness is
+     * squashed. [m4aOnly] is for downloads, which are saved as MP4.
+     */
+    fun pickAudio(info: StreamInfo, trackId: String? = null, m4aOnly: Boolean = false): AudioStream? {
         val id = trackId ?: defaultAudioTrackId(info)
-        val pool = if (id != null) info.audioStreams.filter { it.audioTrackId == id }.ifEmpty { info.audioStreams }
-        else info.audioStreams
-        val m4a = pool.filter { it.format == MediaFormat.M4A }
-        return (m4a.ifEmpty { pool }).maxByOrNull { it.averageBitrate }
+        val all = info.audioStreams.filter { it.isUrl && it.content.isNotEmpty() }.ifEmpty { info.audioStreams }
+        val pool = if (id != null) all.filter { it.audioTrackId == id }.ifEmpty { all } else all
+        fun drc(a: AudioStream) = a.content.contains("drc", ignoreCase = true) || a.itag in setOf(250 + 1000, 251 + 1000)
+        val normal = pool.filterNot(::drc).ifEmpty { pool }
+        if (m4aOnly) return (normal.filter { it.format == MediaFormat.M4A }.ifEmpty { normal }).maxByOrNull { it.averageBitrate }
+        return normal.maxWithOrNull(compareBy<AudioStream>({ it.averageBitrate.takeIf { b -> b > 0 } ?: it.bitrate }, { if (it.format == MediaFormat.WEBMA_OPUS) 1 else 0 }))
     }
 
     /** Distinct audio languages the video offers, original first. Empty when there's only one. */
@@ -870,9 +879,9 @@ class PlayerController(val app: Context, http: OkHttpClient) {
             .minWithOrNull(compareBy<VideoStream>({ VideoCodecs.rank(it) }, { -it.fps }, { -it.bitrate }))
     }
 
-    /** "Auto": up to 1080p on Wi-Fi, 480p on mobile data. 4K is always a manual choice. */
+    /** "Auto": up to 1080p on Wi-Fi, 720p on mobile data (sharp on a phone screen). 4K is always a manual choice. */
     fun autoHeight(): Int {
         val cm = app.getSystemService(android.net.ConnectivityManager::class.java)
-        return if (cm?.isActiveNetworkMetered == true) 480 else 1080
+        return if (cm?.isActiveNetworkMetered == true) 720 else 1080
     }
 }
