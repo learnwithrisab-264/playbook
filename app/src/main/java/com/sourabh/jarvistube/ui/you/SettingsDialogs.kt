@@ -127,54 +127,6 @@ internal fun SpeedListDialog(onDismiss: () -> Unit) {
     )
 }
 
-/** Ticks the SponsorBlock categories to skip, each with its seek-bar colour. Saved on Save. */
-@Composable
-internal fun SponsorCategoriesDialog(onDismiss: () -> Unit) {
-    var chosen by remember { mutableStateOf(com.sourabh.jarvistube.Graph.player.skipCategories) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.what_to_skip)) },
-        text = {
-            LazyColumn(Modifier.heightIn(max = 460.dp)) {
-                items(com.sourabh.jarvistube.data.SPONSOR_CATEGORIES) { c ->
-                    val on = c.key in chosen
-                    Row(
-                        Modifier.fillMaxWidth().clickable { chosen = if (on) chosen - c.key else chosen + c.key }
-                            .padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        androidx.compose.foundation.layout.Box(
-                            Modifier.size(12.dp).then(
-                                androidx.compose.ui.Modifier.drawBehind {
-                                    drawCircle(androidx.compose.ui.graphics.Color(c.color))
-                                }
-                            )
-                        )
-                        Spacer(Modifier.size(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(c.label, style = MaterialTheme.typography.bodyLarge)
-                            Text(
-                                c.description, style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        androidx.compose.material3.Checkbox(
-                            checked = on,
-                            onCheckedChange = { chosen = if (it) chosen + c.key else chosen - c.key }
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { com.sourabh.jarvistube.Graph.player.updateSkipCategories(chosen); onDismiss() }) { Text(stringResource(R.string.save)) }
-        },
-        dismissButton = {
-            TextButton(onClick = { chosen = com.sourabh.jarvistube.data.DEFAULT_SKIP_CATEGORIES }) { Text(stringResource(R.string.reset)) }
-        }
-    )
-}
-
 @Composable
 internal fun <T> ChoiceDialog(
     title: String,

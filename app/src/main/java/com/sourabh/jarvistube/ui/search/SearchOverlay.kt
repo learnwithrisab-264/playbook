@@ -70,7 +70,12 @@ fun SearchOverlay(vm: TubeViewModel, bottomPadding: Dp = 0.dp) {
     val submitted = vm.submittedQuery
     val showResults = submitted != null && vm.query.trim() == submitted
 
-    LaunchedEffect(Unit) { requester.requestFocus() }
+    // Focus (and the keyboard) only right after you open search: coming back from picture-in-
+    // picture or another app redraws this screen, and must not pop the keyboard up again.
+    LaunchedEffect(Unit) {
+        if (vm.searchWantsFocus && !showResults) requester.requestFocus()
+        vm.searchWantsFocus = false
+    }
 
     fun submit(text: String) {
         focus.clearFocus()
@@ -186,13 +191,27 @@ fun SearchOverlay(vm: TubeViewModel, bottomPadding: Dp = 0.dp) {
             LoadMoreEffect(listState, vm.results.items.size, vm::loadMoreSearch)
             }
         } else {
-            val rows: List<Pair<String, Boolean>> = if (vm.query.isBlank()) {
-                vm.recents.map { it to true }
-            } else {
-                vm.suggestions.map { it to false }
-            }
+            // Empty box: your recent searches. Typing: matching past searches, YouTube's
+            // suggestions (the part you haven't typed in bold) and the top videos.
+            val typed = vm.query.trim()
+            val past = if (typed.isEmpty()) vm.recents.toList() else vm.matchingRecents(typed)
+            val more = if (typed.isEmpty()) emptyList() else vm.suggestions.filter { sg -> past.none { it.equals(sg, true) } }
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomPadding + 24.dp)) {
-                items(rows, key = { (text, recent) -> "$recent:$text" }) { (text, recent) ->
+                if (typed.isEmpty() && past.isNotEmpty()) item(key = "recentHeader") {
+                    Text(
+                        "Recent searches", style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp)
+                    )
+                }
+                if (typed.isEmpty() && past.isEmpty()) item(key = "hint") {
+                    Text(
+                        "Search videos, channels and topics. Your searches show here.",
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(16.dp)
+                    )
+                }
+                items(past.map { it to true } + more.map { it to false }, key = { (text, recent) -> "$recent:$text" }) { (text, recent) ->
                     Row(
                         Modifier.fillMaxWidth().clickable { submit(text) }.padding(start = 16.dp, end = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -202,8 +221,12 @@ fun SearchOverlay(vm: TubeViewModel, bottomPadding: Dp = 0.dp) {
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(Modifier.size(20.dp))
-                        Text(text, Modifier.weight(1f).padding(vertical = 14.dp), style = MaterialTheme.typography.bodyLarge, maxLines = 1)
-                        IconButton(onClick = { vm.query = text; vm.updateSuggestions(text) }) {
+                        Text(
+                            completion(text, typed), Modifier.weight(1f).padding(vertical = 14.dp),
+                            style = MaterialTheme.typography.bodyLarge, maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                        )
+                        IconButton(onClick = { vm.query = "$text "; vm.updateSuggestions(text) }) {
                             Icon(Icons.Rounded.NorthWest, "Use as search", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         if (recent) {
@@ -213,7 +236,48 @@ fun SearchOverlay(vm: TubeViewModel, bottomPadding: Dp = 0.dp) {
                         }
                     }
                 }
+                if (typed.isNotEmpty() && vm.quickVideos.isNotEmpty()) {
+                    item(key = "videosHeader") {
+                        Text(
+                            "Top videos", style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp)
+                        )
+                    }
+                    items(vm.quickVideos, key = { "qv:" + it.url }) { v ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable { focus.clearFocus(); keyboard?.hide(); vm.play(v) }
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            com.sourabh.jarvistube.ui.common.Thumb(
+                                v.thumb, Modifier.size(width = 128.dp, height = 72.dp).clip(com.sourabh.jarvistube.ui.theme.Corners.small)
+                            )
+                            Spacer(Modifier.size(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(v.title, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                Text(
+                                    v.channel, style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }
 }
+
+/** "how to lea|rn python": what you typed stays plain, the rest is bold, as YouTube shows it. */
+@Composable
+private fun completion(text: String, typed: String): androidx.compose.ui.text.AnnotatedString =
+    androidx.compose.ui.text.buildAnnotatedString {
+        val bold = androidx.compose.ui.text.SpanStyle(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+        if (typed.isNotEmpty() && text.startsWith(typed, ignoreCase = true)) {
+            append(text.substring(0, typed.length))
+            pushStyle(bold); append(text.substring(typed.length)); pop()
+        } else {
+            append(text)
+        }
+    }

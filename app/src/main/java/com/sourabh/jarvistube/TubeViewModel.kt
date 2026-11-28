@@ -675,28 +675,57 @@ class TubeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ---- Search suggestions (the autocomplete list under the search box) ----
+    /** The best few videos for what you are typing, shown under the suggestions. */
+    var quickVideos by mutableStateOf<List<VideoItem>>(emptyList()); private set
+    private var quickJob: Job? = null
+
     fun updateSuggestions(text: String) {
         suggestJob?.cancel()
+        quickJob?.cancel()
         if (text.isBlank() || ContentFilter.isSuggestiveOrBlocked(text)) {
             suggestions.clear()
+            quickVideos = emptyList()
             return
         }
         suggestJob = viewModelScope.launch {
-            delay(180)
+            delay(120)
             val list = withContext(Dispatchers.IO) {
                 runCatching {
                     org.schabi.newpipe.extractor.ServiceList.YouTube.suggestionExtractor.suggestionList(text)
                 }.getOrDefault(emptyList())
             }
             suggestions.clear()
-            suggestions.addAll(list.filterNot { ContentFilter.isSuggestiveOrBlocked(it) }.take(8))
+            suggestions.addAll(list.filterNot { ContentFilter.isSuggestiveOrBlocked(it) }.distinct().take(10))
+        }
+        // Once you pause typing: the top videos, so one tap plays the right one.
+        val suggesting = suggestJob
+        if (text.trim().length >= 3) quickJob = viewModelScope.launch {
+            delay(550)
+            suggesting?.join() // this text's suggestions first, so the top one is for what you typed
+            // For a half-typed word ("how to lea") the top suggestion says what you mean.
+            val best = suggestions.firstOrNull()?.takeIf { it.startsWith(text.trim(), ignoreCase = true) } ?: text.trim()
+            val found = runCatching {
+                com.sourabh.jarvistube.data.SearchSession(best, asApp = true).loadFirst()
+            }.getOrDefault(emptyList())
+            if (query.trim() == text.trim()) quickVideos = found.filter { !it.isShort }.take(3)
         }
     }
+
+    /** Past searches that match what you are typing (newest first). */
+    fun matchingRecents(text: String): List<String> {
+        val t = text.trim().lowercase()
+        if (t.isEmpty()) return emptyList()
+        return recents.filter { it.lowercase() != t && (it.lowercase().startsWith(t) || it.lowercase().contains(" $t")) }.take(3)
+    }
+
+    /** The search box takes focus (and the keyboard) once, when you open search, never again by itself. */
+    var searchWantsFocus by mutableStateOf(false)
 
     fun openSearch() {
         if (Graph.study.lockActive) return
         clearSearch()
         searchOpen = true
+        searchWantsFocus = true
     }
 
     fun closeSearch() {
@@ -713,7 +742,7 @@ class TubeViewModel(app: Application) : AndroidViewModel(app) {
         submittedQuery = rawText
         recents.remove(rawText)
         recents.add(0, rawText)
-        while (recents.size > 10) recents.removeAt(recents.lastIndex)
+        while (recents.size > 30) recents.removeAt(recents.lastIndex)
         prefs.edit().putString(recentsKey, recents.joinToString("\n")).apply()
 
         searchJob?.cancel()

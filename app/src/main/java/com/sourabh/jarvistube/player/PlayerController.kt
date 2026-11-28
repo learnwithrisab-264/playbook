@@ -168,7 +168,8 @@ class PlayerController(val app: Context, http: OkHttpClient) {
     private val prefs = app.getSharedPreferences("player", Context.MODE_PRIVATE)
     private val resume = app.getSharedPreferences("resume", Context.MODE_PRIVATE)
 
-    var sponsorBlock by mutableStateOf(prefs.getBoolean("sponsorBlock", true)); private set
+    /** SponsorBlock is always on (no longer a setting). */
+    val sponsorBlock: Boolean get() = true
     /** "Listen" mode: sound only. The video track isn't loaded at all (saves data and battery). Remembered. */
     var audioOnly by mutableStateOf(prefs.getBoolean("audioOnly", false)); private set
     /** True while songs from the Music tab are playing. Your Listen setting is left as it is. */
@@ -470,11 +471,6 @@ class PlayerController(val app: Context, http: OkHttpClient) {
 
     private fun savedPosition(url: String): Long =
         (resume.getLong(resumeKey(url), 0L).takeIf { it > 0 } ?: resume.getLong(url, 0L)).takeIf { it > 10_000 } ?: 0L
-
-    fun updateSponsorBlock(on: Boolean) {
-        sponsorBlock = on
-        prefs.edit().putBoolean("sponsorBlock", on).apply()
-    }
 
     fun updateSkipCategories(keys: Set<String>) {
         skipCategories = keys

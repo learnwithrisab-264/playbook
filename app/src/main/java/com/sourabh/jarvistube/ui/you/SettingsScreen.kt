@@ -103,7 +103,6 @@ fun SettingsScreen(
     /** The account the ✕ was tapped on (asks before signing out of it). */
     var removeTarget by remember { mutableStateOf<com.sourabh.jarvistube.data.Account?>(null) }
     var speedDialog by remember { mutableStateOf(false) }
-    var sponsorDialog by remember { mutableStateOf(false) }
     /** "font" / "size" / "color", or null when no caption dialog is open. */
     var captionDialog by remember { mutableStateOf<String?>(null) }
 
@@ -158,7 +157,7 @@ fun SettingsScreen(
                     CategoryRow(Icons.Rounded.Palette, "Appearance",
                         com.sourabh.jarvistube.ui.theme.EpicTheme.of(AppSettings.themeKey).title + " · " + AppSettings.appearanceName) { page = "look" }
                     CategoryRow(Icons.Rounded.PlayCircle, "Playback",
-                        AppSettings.qualityLabel(AppSettings.defaultQuality) + " · SponsorBlock " + (if (Graph.player.sponsorBlock) "on" else "off")) { page = "playback" }
+                        AppSettings.qualityLabel(AppSettings.defaultQuality) + " · " + AppSettings.speeds.size + " speeds") { page = "playback" }
                     CategoryRow(Icons.Rounded.ClosedCaption, "Captions", "Look, size, colour and spoken-word highlight") { page = "captions" }
                 }
             }
@@ -284,15 +283,6 @@ fun SettingsScreen(
                     Icons.Rounded.Speed, "Speeds in the speed menu",
                     AppSettings.speeds.joinToString(", ") { AppSettings.speedText(it) },
                     onClick = { speedDialog = true }
-                )
-                SettingRow(
-                    Icons.Rounded.SkipNext, "Skip sponsors (SponsorBlock)", "Jumps over sponsor reads, intros and reminders",
-                    onClick = { Graph.player.updateSponsorBlock(!Graph.player.sponsorBlock) }
-                ) { Switch(checked = Graph.player.sponsorBlock, onCheckedChange = { Graph.player.updateSponsorBlock(it) }) }
-                if (Graph.player.sponsorBlock) SettingRow(
-                    Icons.Rounded.Tune, "What to skip",
-                    "${Graph.player.skipCategories.size} of ${com.sourabh.jarvistube.data.SPONSOR_CATEGORIES.size} kinds. All are marked on the seek bar.",
-                    onClick = { sponsorDialog = true }
                 )
             }
         }
@@ -460,7 +450,6 @@ fun SettingsScreen(
         )
     }
     if (speedDialog) SpeedListDialog(onDismiss = { speedDialog = false })
-    if (sponsorDialog) SponsorCategoriesDialog(onDismiss = { sponsorDialog = false })
     removeTarget?.let { a ->
         val label = a.email ?: a.name ?: "This account"
         AlertDialog(

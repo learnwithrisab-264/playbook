@@ -311,12 +311,6 @@ internal fun Details(
                     )
                 }
                 PillChip(
-                    selected = Graph.player.sponsorBlock,
-                    onClick = { Graph.player.updateSponsorBlock(!Graph.player.sponsorBlock) },
-                    label = { Text(stringResource(R.string.sponsorblock)) },
-                    leadingIcon = { Icon(Icons.Rounded.SkipNext, null, Modifier.size(18.dp)) }
-                )
-                PillChip(
                     selected = Graph.player.audioOnly,
                     onClick = { Graph.player.updateAudioOnly(!Graph.player.audioOnly) },
                     label = { Text(stringResource(R.string.listen)) }, // audio only: no video download, saves data and battery

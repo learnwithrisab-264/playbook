@@ -124,7 +124,6 @@ fun PlayerMoreSheetHost(now: NowPlaying, ui: PlayerUi) {
                     SwitchRow(Icons.Rounded.Repeat, "Loop video", ui.loop) { ui.toggleLoop() }
                     HorizontalDivider(Modifier.padding(vertical = 8.dp))
                     SwitchRow(Icons.Rounded.Headphones, "Listen (audio only)", player.audioOnly) { player.updateAudioOnly(it) }
-                    SwitchRow(Icons.Rounded.SkipNext, "SponsorBlock (skip sponsors)", player.sponsorBlock) { player.updateSponsorBlock(it) }
                     if (!locked) {
                         SheetRow(Icons.Rounded.QueueMusic, "Queue", "${player.queue.size}") { showQueue = true }
                         if (now.info != null) SheetRow(Icons.Rounded.Download, "Download", null) { close(); DownloadSheet.open(now.video, now.info) }
