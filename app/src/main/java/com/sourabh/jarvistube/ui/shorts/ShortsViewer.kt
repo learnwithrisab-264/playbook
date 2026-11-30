@@ -308,7 +308,7 @@ private fun ShortPage(
         if (!compact && scrubTo == null) Column(
             Modifier.align(Alignment.BottomStart).fillMaxWidth()
                 .background(Brush.verticalGradient(listOf(Color.Transparent, OnVideo.scrim)))
-                .navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 40.dp, bottom = 16.dp)
+                .navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 40.dp, bottom = 52.dp)
         ) {
             val channel = current?.info?.uploaderName ?: video.channel
             val channelUrl = current?.info?.uploaderUrl?.takeIf { it.isNotBlank() } ?: video.channelUrl
@@ -359,7 +359,7 @@ private fun ShortPage(
                 context.startActivity(android.content.Intent.createChooser(send, "Share"))
             }
         }
-        if (current != null && !compact) ShortSeekBar(ui, onScrub = { scrubTo = it }, modifier = Modifier.align(Alignment.BottomStart))
+        if (current != null && !compact) ShortSeekBar(ui, onScrub = { scrubTo = it }, modifier = Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(bottom = 26.dp))
         else if (current != null) ShortProgress(ui, Modifier.align(Alignment.BottomStart))
         // While dragging the bar: the time it will jump to.
         scrubTo?.let { to ->
@@ -417,7 +417,7 @@ private fun ShortSeekBar(ui: PlayerUi, onScrub: (Long?) -> Unit, modifier: Modif
     val progress = drag ?: if (dur > 0) (ui.position.toFloat() / dur).coerceIn(0f, 1f) else 0f
     val primary = MaterialTheme.colorScheme.primary
     Box(
-        modifier.fillMaxWidth().height(32.dp).pointerInput(dur) {
+        modifier.fillMaxWidth().height(40.dp).pointerInput(dur) {
             if (dur <= 0) return@pointerInput
             awaitEachGesture {
                 // Taken here (consumed), so the Short doesn't pause and the pager doesn't scroll.
@@ -441,10 +441,10 @@ private fun ShortSeekBar(ui: PlayerUi, onScrub: (Long?) -> Unit, modifier: Modif
                 drag = null; onScrub(null)
             }
         },
-        contentAlignment = Alignment.BottomStart
+        contentAlignment = Alignment.CenterStart
     ) {
-        val h = if (drag != null) 6.dp else 2.dp
-        Box(Modifier.fillMaxWidth().height(h).background(Color.White.copy(alpha = if (drag != null) 0.3f else 0.15f)))
+        val h = if (drag != null) 6.dp else 3.dp
+        Box(Modifier.fillMaxWidth().height(h).background(Color.White.copy(alpha = if (drag != null) 0.35f else 0.25f)))
         Box(Modifier.fillMaxWidth(progress).height(h).background(primary))
         if (drag != null) Box(
             Modifier.fillMaxWidth(progress).height(14.dp).padding(bottom = 0.dp),
