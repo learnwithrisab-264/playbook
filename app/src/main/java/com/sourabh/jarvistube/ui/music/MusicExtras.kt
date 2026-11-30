@@ -1,5 +1,6 @@
 package com.sourabh.jarvistube.ui.music
 
+import androidx.compose.material.icons.rounded.Speed
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -77,6 +78,7 @@ import kotlinx.coroutines.delay
 internal fun MusicPlayerMenu() {
     var open by remember { mutableStateOf(false) }
     var sleep by remember { mutableStateOf(false) }
+    var speed by remember { mutableStateOf(false) }
     val controller = Graph.player
     Box {
         IconButton(onClick = { open = true }) { Icon(Icons.Rounded.MoreVert, "More", tint = Color.White) }
@@ -95,6 +97,16 @@ internal fun MusicPlayerMenu() {
             DropdownMenuItem(
                 text = {
                     Column {
+                        Text("Playback speed")
+                        Text(speedLabel(controller.player.playbackParameters.speed), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                },
+                leadingIcon = { Icon(Icons.Rounded.Speed, null) },
+                onClick = { open = false; speed = true }
+            )
+            DropdownMenuItem(
+                text = {
+                    Column {
                         Text("Sleep timer")
                         if (controller.sleepEndAt > 0) Text(
                             "Stops in ${sleepLeft(controller.sleepEndAt)}",
@@ -108,6 +120,37 @@ internal fun MusicPlayerMenu() {
         }
     }
     if (sleep) SleepTimerDialog(onDismiss = { sleep = false })
+    if (speed) SpeedDialog(onDismiss = { speed = false })
+}
+
+private fun speedLabel(x: Float) = (if (x % 1f == 0f) "${x.toInt()}" else "$x") + "x" + if (x == 1f) " (normal)" else ""
+
+/** Song speed, from 0.5x to 2x. */
+@Composable
+private fun SpeedDialog(onDismiss: () -> Unit) {
+    val player = Graph.player.player
+    val now = player.playbackParameters.speed
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Rounded.Speed, null) },
+        title = { Text("Playback speed") },
+        text = {
+            Column {
+                listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f).forEach { x ->
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { player.setPlaybackSpeed(x); onDismiss() }
+                            .padding(vertical = 10.dp, horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        androidx.compose.material3.RadioButton(selected = now == x, onClick = { player.setPlaybackSpeed(x); onDismiss() })
+                        Spacer(Modifier.width(8.dp))
+                        Text(speedLabel(x), style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } }
+    )
 }
 
 private fun sleepLeft(endAt: Long): String {

@@ -113,7 +113,7 @@ fun LinkedText(
 /** Times look like small blue chips, as on YouTube ("0:41"). */
 private fun timeStyles(styles: TextLinkStyles): TextLinkStyles {
     val c = styles.style?.color ?: Color(0xFF3EA6FF)
-    return TextLinkStyles(SpanStyle(color = c, background = c.copy(alpha = 0.16f)))
+    return TextLinkStyles(SpanStyle(color = c, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium))
 }
 
 private fun linkify(

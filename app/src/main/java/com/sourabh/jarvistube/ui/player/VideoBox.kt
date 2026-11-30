@@ -115,7 +115,7 @@ internal fun VideoBox(
     }
     LaunchedEffect(flashKey) {
         if (flash != 0) {
-            delay(550)
+            delay(700)
             flash = 0
         }
     }
@@ -220,8 +220,9 @@ internal fun VideoBox(
                         val t = android.os.SystemClock.uptimeMillis()
                         val side = if (offset.x < size.width / 2f) -1 else 1
                         if (t - lastTapAt < 320 && side == lastSide) {
-                            player.seekTo((player.currentPosition + side * 10_000L).coerceAtLeast(0L))
-                            flash = side * 10
+                            Graph.player.seekBy(side * 10_000L)
+                            // Keep tapping: +10, +20, +30 s, like YouTube.
+                            flash = if (flash != 0 && (flash > 0) == (side > 0)) flash + side * 10 else side * 10
                             flashKey++
                             controlsVisible = false
                         } else {
@@ -362,7 +363,7 @@ internal fun VideoBox(
             modifier = Modifier.align(if (flash < 0) Alignment.CenterStart else Alignment.CenterEnd)
         ) {
             Text(
-                if (flash < 0) "« 10s" else "10s »",
+                if (flash < 0) "« ${-flash}s" else "$flash s »".replace(" s", "s"),
                 color = Color.White,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(horizontal = 36.dp)

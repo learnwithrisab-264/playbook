@@ -114,8 +114,10 @@ fun ShortsViewerScreen(vm: TubeViewModel, viewer: ShortsViewer, ui: PlayerUi) {
         val page = pager.settledPage
         items.getOrNull(page)?.let(vm::playShort)
         // Ready the next ones so a swipe starts quickly, and fetch more near the end.
-        items.getOrNull(page + 1)?.let { Repo.prefetchShort(it.url) }
-        items.getOrNull(page + 2)?.let { Repo.prefetchShort(it.url) }
+        // The next three: details and the first moments of video, so swiping never waits.
+        items.getOrNull(page + 1)?.let { Repo.prefetchShort(it.url, it) }
+        items.getOrNull(page + 2)?.let { Repo.prefetchShort(it.url, it) }
+        items.getOrNull(page + 3)?.let { Repo.prefetchShort(it.url, it) }
         if (page >= items.size - 4) viewer.onMore()
     }
 
@@ -223,7 +225,14 @@ private fun ShortPage(
         // The thumbnail covers the screen until the first frame of this Short is drawn.
         if (!showVideo || firstFrame != video.url) Thumb(video.thumb, Modifier.fillMaxSize())
 
-        if (current != null && (current.loading || ui.isBuffering)) {
+        // No spinner for a normal start: the thumbnail covers it. Only a real wait (1.5 s) shows one.
+        val waiting = current != null && (current.loading || ui.isBuffering)
+        var slow by remember(video.url) { mutableStateOf(false) }
+        LaunchedEffect(waiting, video.url) {
+            slow = false
+            if (waiting) { kotlinx.coroutines.delay(1500); slow = true }
+        }
+        if (waiting && slow) {
             CircularProgressIndicator(Modifier.align(Alignment.Center).size(44.dp), color = Color.White, strokeWidth = 3.dp)
         } else if (current != null && !ui.isPlaying) {
             Icon(

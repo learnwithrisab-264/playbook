@@ -111,6 +111,9 @@ object MusicForYou {
         }
     }
 
+    /** Every song played in the Music tab (kept out of History). */
+    fun playedUrls(): Set<String> = plays.keys.toSet() + log.map { it.url }
+
     /** First run: what you already played (Recently played) starts your counts. */
     fun seedIfEmpty(recent: List<VideoItem>) {
         if (plays.isEmpty()) recent.asReversed().forEach(::played)

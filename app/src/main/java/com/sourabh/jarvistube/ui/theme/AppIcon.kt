@@ -12,7 +12,7 @@ import com.sourabh.jarvistube.AppSettings
  */
 object AppIcon {
     private fun alias(context: Context, theme: EpicTheme) =
-        ComponentName(context.packageName, "com.sourabh.jarvistube.Icon" + theme.title)
+        ComponentName(context.packageName, "com.sourabh.jarvistube.Icon" + theme.name)
 
     fun apply(context: Context) {
         val want = if (AppSettings.iconFollowsTheme) EpicTheme.of(AppSettings.themeKey) else EpicTheme.Agni

@@ -1,5 +1,6 @@
 package com.sourabh.jarvistube.ui.you
 
+import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.ClosedCaption
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -89,6 +90,7 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     var topicsDialog by remember { mutableStateOf(false) }
+    var fontDialog by remember { mutableStateOf(false) }
     /** "root" is the main list; every area has its own page. */
     var page by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("root") }
     androidx.activity.compose.BackHandler(enabled = page != "root" && !vm.playerExpanded) { page = "root" }
@@ -251,6 +253,10 @@ fun SettingsScreen(
         item {
             SettingsGroup {
                 SettingRow(
+                    Icons.Rounded.TextFields, "Font", com.sourabh.jarvistube.ui.theme.AppFont.of(AppSettings.fontKey).title,
+                    onClick = { fontDialog = true }
+                )
+                SettingRow(
                     Icons.Rounded.DarkMode, "Appearance",
                     if (com.sourabh.jarvistube.ui.theme.EpicTheme.of(AppSettings.themeKey).lightOnly) "Ayodhya is always light"
                     else AppSettings.appearanceName,
@@ -402,6 +408,7 @@ fun SettingsScreen(
             onDismiss = { regionDialog = false }
         )
     }
+    if (fontDialog) FontDialog(onDismiss = { fontDialog = false })
     if (appearanceDialog) {
         ChoiceDialog(
             title = "Appearance",
@@ -522,4 +529,36 @@ private fun CategoryRow(icon: ImageVector, title: String, summary: String, onCli
     SettingRow(icon, title, summary, onClick = onClick) {
         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+}
+
+
+/** Pick the app's font: each name is shown in its own font. */
+@Composable
+private fun FontDialog(onDismiss: () -> Unit) {
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Font") },
+        text = {
+            androidx.compose.foundation.lazy.LazyColumn {
+                items(com.sourabh.jarvistube.ui.theme.AppFont.entries.size) { i ->
+                    val f = com.sourabh.jarvistube.ui.theme.AppFont.entries[i]
+                    val on = AppSettings.fontKey == f.key
+                    Row(
+                        Modifier.fillMaxWidth().clip(com.sourabh.jarvistube.ui.theme.Corners.small)
+                            .clickable { AppSettings.updateFont(f.key); onDismiss() }
+                            .padding(vertical = 10.dp, horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        androidx.compose.material3.RadioButton(selected = on, onClick = { AppSettings.updateFont(f.key); onDismiss() })
+                        Spacer(Modifier.size(8.dp))
+                        androidx.compose.foundation.layout.Column {
+                            Text(f.title, fontFamily = f.family, style = MaterialTheme.typography.titleMedium)
+                            Text(f.note, fontFamily = f.family, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Close") } }
+    )
 }

@@ -91,8 +91,8 @@ private object SeekButtons : MediaSession.Callback {
         session: MediaSession, controller: MediaSession.ControllerInfo, customCommand: SessionCommand, args: Bundle
     ): ListenableFuture<SessionResult> {
         when (customCommand) {
-            REWIND -> Graph.player.player.seekBack()
-            FORWARD -> Graph.player.player.seekForward()
+            REWIND -> Graph.player.seekBy(-10_000)
+            FORWARD -> Graph.player.seekBy(10_000)
         }
         return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
     }

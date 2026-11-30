@@ -28,6 +28,16 @@ object MusicVolume {
 
     var enabled by mutableStateOf(true); private set
 
+    /** Volume boost for videos (the "Boost" chip on the video page): 0, 6 or 12 dB. */
+    var videoBoostDb by mutableStateOf(0); private set
+
+    /** Off → +6 dB → +12 dB → off. */
+    fun cycleVideoBoost(): Int {
+        videoBoostDb = when (videoBoostDb) { 0 -> 6; 6 -> 12; else -> 0 }
+        scope.launch { apply(Graph.player.now.value) }
+        return videoBoostDb
+    }
+
     fun init(context: Context) {
         prefs = context.getSharedPreferences("music", Context.MODE_PRIVATE)
         enabled = prefs.getBoolean("evenVolume", true)
@@ -41,6 +51,8 @@ object MusicVolume {
     }
 
     private suspend fun apply(n: NowPlaying?) {
+        // Videos: the boost you chose (one loudness control for the whole player).
+        if (n != null && !Graph.player.musicMode) return boost(videoBoostDb)
         if (n == null || !Graph.player.musicMode || !enabled) return reset()
         val id = SponsorBlock.videoId(n.video.url) ?: return reset()
         val db = (cache[id] ?: MusicForYou.loudnessDb(id)?.also { cache[id] = it }) ?: return reset()
@@ -58,6 +70,17 @@ object MusicVolume {
                 e.setTargetGain((gain * 100).toInt())
                 e.enabled = true
             }
+        }
+    }
+
+    private fun boost(db: Int) {
+        val player = Graph.player.player
+        player.volume = 1f
+        if (db <= 0) { enhancer?.enabled = false; return }
+        runCatching {
+            val e = enhancer ?: LoudnessEnhancer(player.audioSessionId).also { enhancer = it }
+            e.setTargetGain(db * 100)
+            e.enabled = true
         }
     }
 

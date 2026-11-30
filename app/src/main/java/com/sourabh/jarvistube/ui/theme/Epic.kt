@@ -47,13 +47,13 @@ enum class EpicTheme(
     /** Designed as a light theme (Ayodhya): always light, whatever Appearance says. */
     val lightOnly: Boolean = false
 ) {
-    Agni("agni", "Agni", "The sacred flame. Learning ignites.", Color(0xFFFF8C00), Color(0xFFFFC107), Color(0xFF0F0F0F), Color(0xFF272727)),
-    Kurukshetra("kurukshetra", "Kurukshetra", "Arjuna's focus: one target, nothing else.", Color(0xFFFF5A5F), Color(0xFFD4A373), Color(0xFF120C0C), Color(0xFF2A1D1D)),
-    Dwarka("dwarka", "Dwarka", "Krishna's city on the sea. Calm depth.", Color(0xFF2EC4C6), Color(0xFFE9C46A), Color(0xFF071417), Color(0xFF14282C)),
-    Vrindavan("vrindavan", "Vrindavan", "The peacock feather and the flute. Joyful curiosity.", Color(0xFF4D8DFF), Color(0xFF16C79A), Color(0xFF0A1020), Color(0xFF18213A)),
-    Lanka("lanka", "Lanka", "The golden city. Every moment precious.", Color(0xFFE6B422), Color(0xFFF4D58D), Color(0xFF0B0A07), Color(0xFF241F17)),
-    Panchavati("panchavati", "Panchavati", "Rama's forest years. Simple and steady.", Color(0xFF7BC67E), Color(0xFFC8A27A), Color(0xFF0C120C), Color(0xFF1D291D)),
-    Ayodhya("ayodhya", "Ayodhya", "Dharma and order. Clear as morning.", Color(0xFFC2410C), Color(0xFF8B1E3F), Color(0xFFFBF6EC), Color(0xFFF1E7D6), lightOnly = true);
+    Agni("agni", "Saffron Orange", "Bright orange on black. The original look.", Color(0xFFFF8C00), Color(0xFFFFC107), Color(0xFF0F0F0F), Color(0xFF272727)),
+    Kurukshetra("kurukshetra", "Coral Red", "Warm coral red with sand accents.", Color(0xFFFF5A5F), Color(0xFFD4A373), Color(0xFF120C0C), Color(0xFF2A1D1D)),
+    Dwarka("dwarka", "Ocean Teal", "Sea teal on deep blue-black.", Color(0xFF2EC4C6), Color(0xFFE9C46A), Color(0xFF071417), Color(0xFF14282C)),
+    Vrindavan("vrindavan", "Royal Blue", "Bright blue with mint green on navy.", Color(0xFF4D8DFF), Color(0xFF16C79A), Color(0xFF0A1020), Color(0xFF18213A)),
+    Lanka("lanka", "Gold", "Rich gold on warm black.", Color(0xFFE6B422), Color(0xFFF4D58D), Color(0xFF0B0A07), Color(0xFF241F17)),
+    Panchavati("panchavati", "Leaf Green", "Soft green with tan accents.", Color(0xFF7BC67E), Color(0xFFC8A27A), Color(0xFF0C120C), Color(0xFF1D291D)),
+    Ayodhya("ayodhya", "Cream & Rust", "Rust orange on cream. Always light.", Color(0xFFC2410C), Color(0xFF8B1E3F), Color(0xFFFBF6EC), Color(0xFFF1E7D6), lightOnly = true);
 
     companion object {
         fun of(key: String): EpicTheme = entries.firstOrNull { it.key == key } ?: Agni

@@ -1,5 +1,10 @@
 package com.sourabh.jarvistube.ui.music
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
+import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Favorite
 import android.widget.Toast
@@ -309,23 +314,54 @@ fun MusicPlayerScreen(ui: PlayerUi, onClose: () -> Unit) {
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             val q = controller.queue.toList()
             if (q.isEmpty()) Text("Nothing queued. Next plays a similar song.", color = Soft, modifier = Modifier.padding(16.dp))
-            LazyColumn(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
-                itemsIndexed(q, key = { _, s -> "q:" + s.url }) { i, s ->
-                    QueueRow(s, onClick = {
-                        // Jump to this song: everything before it is skipped.
-                        repeat(i) { controller.removeFromQueue(0) }
-                        controller.playNext()
-                    }, onRemove = { controller.removeFromQueue(i) })
-                }
+            else Text("Hold the handle and drag to change the order.", color = Soft, style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(start = 16.dp, bottom = 4.dp))
+            // Drag a song by its handle: it follows your finger and the others make room.
+            val rowPx = with(androidx.compose.ui.platform.LocalDensity.current) { 64.dp.toPx() }
+            var dragUrl by remember { mutableStateOf<String?>(null) }
+            var dragOffset by remember { mutableFloatStateOf(0f) }
+            // A plain scrolling column: a lazy list would scroll to follow the dragged song.
+            Column(Modifier.fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(bottom = 24.dp)) {
+                q.forEachIndexed { i, s -> androidx.compose.runtime.key("q:" + s.url) {
+                    val dragging = dragUrl == s.url
+                    QueueRow(
+                        s,
+                        onClick = {
+                            // Jump to this song: everything before it is skipped.
+                            repeat(i) { controller.removeFromQueue(0) }
+                            controller.playNext()
+                        },
+                        onRemove = { controller.removeFromQueue(i) },
+                        handle = Modifier.pointerInput(s.url) {
+                            detectDragGestures(
+                                onDragStart = { dragUrl = s.url; dragOffset = 0f },
+                                onDragEnd = { dragUrl = null; dragOffset = 0f },
+                                onDragCancel = { dragUrl = null; dragOffset = 0f }
+                            ) { change, d ->
+                                change.consume()
+                                dragOffset += d.y
+                                val at = controller.queue.indexOfFirst { it.url == s.url }
+                                if (dragOffset > rowPx / 2 && at in 0 until controller.queue.size - 1) {
+                                    controller.moveInQueue(at, at + 1); dragOffset -= rowPx
+                                } else if (dragOffset < -rowPx / 2 && at > 0) {
+                                    controller.moveInQueue(at, at - 1); dragOffset += rowPx
+                                }
+                            }
+                        },
+                        modifier = if (dragging) Modifier.zIndex(1f).graphicsLayer { translationY = dragOffset; shadowElevation = 16f }
+                            .background(Color(0xFF2A2A2A))
+                        else Modifier
+                    )
+                } }
             }
         }
     }
 }
 
 @Composable
-private fun QueueRow(s: VideoItem, onClick: () -> Unit, onRemove: () -> Unit) {
+private fun QueueRow(s: VideoItem, onClick: () -> Unit, onRemove: () -> Unit, handle: Modifier = Modifier, modifier: Modifier = Modifier) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Thumb(s.thumb, Modifier.size(48.dp).clip(RoundedCornerShape(4.dp)))
@@ -335,6 +371,9 @@ private fun QueueRow(s: VideoItem, onClick: () -> Unit, onRemove: () -> Unit) {
             Text(s.channel, color = Soft, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         IconButton(onClick = onRemove) { Icon(Icons.Rounded.Close, "Remove", tint = Soft) }
+        Box(handle.size(44.dp), contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.DragHandle, "Drag to move", tint = Soft)
+        }
     }
 }
 

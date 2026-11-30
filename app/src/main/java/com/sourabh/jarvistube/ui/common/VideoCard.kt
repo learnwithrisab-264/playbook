@@ -73,11 +73,17 @@ fun VideoCard(
 
     fun toast(msg: String) = android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_SHORT).show()
 
+    // On screen for a moment: get it ready, so a tap starts playing at once.
+    if (!video.isLive && !video.isShort) androidx.compose.runtime.LaunchedEffect(video.url) {
+        kotlinx.coroutines.delay(900)
+        com.sourabh.jarvistube.data.Repo.prefetch(video.url)
+    }
+
     // Edge-to-edge thumbnail, then avatar / title / meta / ⋮ — the layout people already know.
     Column(
         modifier
             .fillMaxWidth()
-            .pressScale(onClick, onPress = { com.sourabh.jarvistube.data.Repo.prefetch(video.url) }, onLongClick = {
+            .pressScale(onClick, onPress = { com.sourabh.jarvistube.data.Repo.prefetchNow(video.url) }, onLongClick = {
                 Graph.player.enqueue(video)
                 toast("Added to queue")
             })

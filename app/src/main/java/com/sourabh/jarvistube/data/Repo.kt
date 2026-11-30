@@ -5,6 +5,7 @@ import android.os.SystemClock
 import com.sourabh.jarvistube.Graph
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
@@ -46,7 +47,8 @@ data class VideoItem(
 val VideoItem.looksShort: Boolean get() = isShort || durationSec in 1L..60L
 
 object Repo {
-    private class Entry(val at: Long, val deferred: Deferred<StreamInfo>)
+    /** [started]: the work really began (a background prefetch may still be waiting its turn). */
+    private class Entry(val at: Long, val deferred: Deferred<StreamInfo>, val started: java.util.concurrent.atomic.AtomicBoolean)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val cache = ConcurrentHashMap<String, Entry>()
@@ -85,15 +87,16 @@ object Repo {
         e != null && SystemClock.elapsedRealtime() - e.at < TTL_MS && !e.deferred.isCancelled
 
     private fun start(url: String, gate: Semaphore?): Deferred<StreamInfo> {
+        val started = java.util.concurrent.atomic.AtomicBoolean(gate == null)
         val d = scope.async {
             try {
-                if (gate != null) gate.withPermit { load(url).also(::warmConnections) } else load(url)
+                if (gate != null) gate.withPermit { started.set(true); load(url).also(::warmConnections) } else load(url)
             } catch (e: Exception) {
                 cache.remove(url)
                 throw e
             }
         }
-        cache[url] = Entry(SystemClock.elapsedRealtime(), d)
+        cache[url] = Entry(SystemClock.elapsedRealtime(), d, started)
         if (cache.size > 12) {
             cache.entries.minByOrNull { it.value.at }?.let { cache.remove(it.key) }
         }
@@ -111,13 +114,24 @@ object Repo {
     }
 
     /** Prepares a Short ahead of time, so tapping or swiping to it starts at once. */
-    fun prefetchShort(url: String) {
+    fun prefetchShort(url: String, video: VideoItem? = null) {
         if (!valid(cache[url])) start(url, shortsGate)
+        // Then the first moments of the video itself, so a swipe needs no loading at all.
+        if (video != null) cache[url]?.deferred?.let { d ->
+            scope.launch { runCatching { Graph.player.preloadShort(video, d.await()) } }
+        }
+    }
+
+    /** Your finger is on a video: fetch it now, ahead of any background work. */
+    fun prefetchNow(url: String) {
+        val e = cache[url]
+        if (!valid(e) || !e!!.started.get()) start(url, null)
     }
 
     suspend fun streamInfo(url: String): StreamInfo {
         val e = cache[url]
-        val d = if (valid(e)) e!!.deferred else start(url, null)
+        // A prefetch still waiting in line doesn't make you wait: start it now.
+        val d = if (valid(e) && e!!.started.get()) e.deferred else start(url, null)
         return d.await()
     }
 }

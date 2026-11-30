@@ -131,6 +131,7 @@ object AppSettings {
         shortsTopics.clear()
         shortsTopics.addAll(prefs.getString("shortsTopics", "").orEmpty().split("\n").map { it.trim() }.filter { it.isNotEmpty() })
         shortsTopicsSame = prefs.getBoolean("shortsTopicsSame", false)
+        fontKey = prefs.getString("font", "phone") ?: "phone"
         showShorts = prefs.getBoolean("showShorts", true)
         showStudy = prefs.getBoolean("showStudy", true)
         appearance = prefs.getString("appearance", "dark") ?: "dark"
@@ -195,6 +196,10 @@ object AppSettings {
         shortsTopicsSame = same
         prefs.edit().putString("shortsTopics", clean.joinToString("\n")).putBoolean("shortsTopicsSame", same).apply()
     }
+
+    /** The app's font (ui/theme/Fonts.kt). */
+    var fontKey by mutableStateOf("phone"); private set
+    fun updateFont(key: String) { fontKey = key; prefs.edit().putString("font", key).apply() }
 
     fun updateTheme(key: String) { themeKey = key; prefs.edit().putString("theme", key).apply() }
     fun updateStartUpright(on: Boolean) { startUpright = on; prefs.edit().putBoolean("startUpright", on).apply() }

@@ -195,7 +195,9 @@ fun JarvisTubeTheme(dark: Boolean = appIsDark(), content: @Composable () -> Unit
             }
         }
     }
-    MaterialTheme(colorScheme = scheme, typography = AppTypography, shapes = AppShapes) {
+    val font = AppFont.of(com.sourabh.jarvistube.AppSettings.fontKey)
+    val typography = androidx.compose.runtime.remember(font) { AppTypography.withFont(font.family) }
+    MaterialTheme(colorScheme = scheme, typography = typography, shapes = AppShapes) {
         // Screens drawn outside a Scaffold/Surface (player, search, login) would otherwise fall
         // back to black text and icons. Give the whole app the theme's content colour.
         CompositionLocalProvider(LocalContentColor provides scheme.onBackground, content = content)

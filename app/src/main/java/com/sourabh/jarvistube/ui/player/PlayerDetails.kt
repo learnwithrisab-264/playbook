@@ -1,5 +1,6 @@
 package com.sourabh.jarvistube.ui.player
 
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.StayCurrentPortrait
 
 import androidx.compose.ui.res.stringResource
@@ -310,6 +311,21 @@ internal fun Details(
                         leadingIcon = { Icon(Icons.Rounded.Lock, null, Modifier.size(18.dp)) }
                     )
                 }
+                // Volume boost for quiet videos: Off, +6 dB, +12 dB.
+                val boostContext = androidx.compose.ui.platform.LocalContext.current
+                PillChip(
+                    selected = com.sourabh.jarvistube.data.MusicVolume.videoBoostDb > 0,
+                    onClick = {
+                        val db = com.sourabh.jarvistube.data.MusicVolume.cycleVideoBoost()
+                        android.widget.Toast.makeText(
+                            boostContext,
+                            when (db) { 0 -> "Volume boost off"; 6 -> "Volume boost: about 1.5x louder"; else -> "Volume boost: about 2x louder" },
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                    },
+                    label = { Text(if (com.sourabh.jarvistube.data.MusicVolume.videoBoostDb > 0) "Boost +${com.sourabh.jarvistube.data.MusicVolume.videoBoostDb} dB" else "Boost") },
+                    leadingIcon = { Icon(Icons.AutoMirrored.Rounded.VolumeUp, null, Modifier.size(18.dp)) }
+                )
                 PillChip(
                     selected = Graph.player.audioOnly,
                     onClick = { Graph.player.updateAudioOnly(!Graph.player.audioOnly) },

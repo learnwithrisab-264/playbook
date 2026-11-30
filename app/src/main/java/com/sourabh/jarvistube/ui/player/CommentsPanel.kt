@@ -261,7 +261,7 @@ private fun CommentRow(c: Comment, links: LinkActions, channelAvatar: String?, r
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     var expanded by remember(c.id) { mutableStateOf(startExpanded) }
     var cut by remember(c.id) { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().padding(start = if (reply) 52.dp else 16.dp, end = 12.dp, top = 12.dp, bottom = 8.dp)) {
+    Row(Modifier.fillMaxWidth().padding(start = if (reply) 52.dp else 16.dp, end = 12.dp, top = 10.dp, bottom = 4.dp)) {
         CommentAvatar(c.author, if (reply) 24 else 36, c.avatar)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
@@ -297,7 +297,12 @@ private fun CommentRow(c: Comment, links: LinkActions, channelAvatar: String?, r
             val plain = remember(c.text, c.html) {
                 if (c.html) androidx.core.text.HtmlCompat.fromHtml(c.text, androidx.core.text.HtmlCompat.FROM_HTML_MODE_LEGACY).toString() else c.text
             }
-            val foreign = remember(plain) { com.sourabh.jarvistube.data.Translate.looksNonEnglish(plain) }
+            // Only for other scripts (Hindi, Tamil, Arabic …). Hinglish in English letters is
+            // read as-is: machine translation of it comes out wrong.
+            val foreign = remember(plain) {
+                val letters = plain.filter(Char::isLetter)
+                letters.length >= 4 && letters.count { it in 'a'..'z' || it in 'A'..'Z' } < letters.length * 0.7f
+            }
             val translated = com.sourabh.jarvistube.data.Translate.done[plain]
             var showEnglish by remember(c.id) { mutableStateOf(false) }
             LaunchedEffect(translated) { if (translated != null && showEnglish) expanded = true }
@@ -345,7 +350,7 @@ private fun CommentRow(c: Comment, links: LinkActions, channelAvatar: String?, r
                     }.padding(vertical = 2.dp)
                 )
             }
-            Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.ThumbUp, null, Modifier.size(16.dp), tint = muted)
                 c.likesText?.let {
                     Spacer(Modifier.width(6.dp))

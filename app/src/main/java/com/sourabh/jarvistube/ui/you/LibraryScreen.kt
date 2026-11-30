@@ -142,7 +142,7 @@ fun LibraryScreen(
         contentPadding = PaddingValues(bottom = bottomPadding + 16.dp)
     ) {
         if (detail == null) {
-            item { YouTopBar(lib, onSwitch = { accountSheet = true }, onOpenDownloads, onOpenSettings) }
+            item { YouTopBar(lib, onSwitch = { accountSheet = true }, onOpenDownloads, onOpenSettings, onRefresh = onRefresh) }
             stickyHeader {
                 Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(horizontal = 12.dp, vertical = 8.dp)) {
                     val segments = listOf("History", "YT History", "Playlists", "Subscriptions")
@@ -158,9 +158,6 @@ fun LibraryScreen(
                                 ytOnly = i == 1
                                 lib.selectTab(listOf(LibTab.History, LibTab.History, LibTab.Playlists, LibTab.Channels)[i])
                             }
-                        }
-                        IconButton(onClick = onRefresh) {
-                            Icon(androidx.compose.material.icons.Icons.Rounded.Refresh, "Refresh")
                         }
                     }
                 }
@@ -347,7 +344,10 @@ private fun RowCard(
  * and Settings. Signed out, it just says "You".
  */
 @Composable
-private fun YouTopBar(lib: LibraryViewModel?, onSwitch: () -> Unit, onOpenDownloads: () -> Unit, onOpenSettings: () -> Unit) {
+private fun YouTopBar(
+    lib: LibraryViewModel?, onSwitch: () -> Unit, onOpenDownloads: () -> Unit, onOpenSettings: () -> Unit,
+    onRefresh: (() -> Unit)? = null
+) {
     val a = lib?.account
     val cs = MaterialTheme.colorScheme
     Row(
@@ -383,6 +383,8 @@ private fun YouTopBar(lib: LibraryViewModel?, onSwitch: () -> Unit, onOpenDownlo
         } else {
             Text(stringResource(R.string.you), style = MaterialTheme.typography.displaySmall, modifier = Modifier.weight(1f))
         }
+        // Refresh (History, YT History, Playlists, Subscriptions), left of Downloads.
+        if (onRefresh != null) IconButton(onClick = onRefresh) { Icon(androidx.compose.material.icons.Icons.Rounded.Refresh, "Refresh") }
         IconButton(onClick = onOpenDownloads) { Icon(Icons.Rounded.Download, "Downloads") }
         IconButton(onClick = onOpenSettings) { Icon(Icons.Rounded.Settings, "Settings") }
     }

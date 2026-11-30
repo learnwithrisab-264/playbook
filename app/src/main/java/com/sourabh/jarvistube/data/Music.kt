@@ -70,6 +70,14 @@ object Music {
         }
         save()
         MusicForYou.seedIfEmpty(recent.toList())
+        // Once: songs already in History from the Music tab come out.
+        // (After start-up, once History itself has loaded.)
+        if (!prefs.getBoolean("historyCleaned", false)) android.os.Handler(android.os.Looper.getMainLooper()).post {
+            runCatching {
+                (MusicForYou.playedUrls() + recent.map { it.url }).forEach { WatchHistory.remove(it) }
+                prefs.edit().putBoolean("historyCleaned", true).apply()
+            }
+        }
         // Every song that plays in music mode (tapped, or next in line) counts as played.
         scope.launch {
             Graph.player.now.collect { n ->

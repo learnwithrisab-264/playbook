@@ -115,7 +115,9 @@ class PlayerController(val app: Context, http: OkHttpClient) {
         )
         .setLoadControl(
             androidx.media3.exoplayer.DefaultLoadControl.Builder()
-                .setBufferDurationsMs(30_000, 90_000, 1_000, 3_000)
+                // Load about 30 s ahead, not the whole video: less data, and quality changes or
+                // a new video don't wait for a huge buffer. Start after half a second of video.
+                .setBufferDurationsMs(20_000, 30_000, 500, 1_500)
                 // Keep the last minute in memory: "back 10 s" (and any short jump back) plays at
                 // once instead of downloading what was just watched again.
                 .setBackBuffer(60_000, true)
@@ -492,11 +494,19 @@ class PlayerController(val app: Context, http: OkHttpClient) {
     // ---- Music tab: songs play as sound only, in the Spotify-style player, not the video player.
     /** Where the songs came from, shown as "Playing from …" in the music player. */
     var musicSource by mutableStateOf(""); private set
+    /** The video speed, put back when you leave the Music tab's songs. */
+    private var videoSpeed = 1f
 
     /** Plays [song] from the Music tab, with [upNext] queued after it. */
     fun playMusic(song: VideoItem, upNext: List<VideoItem>, source: String) {
         musicSource = source
-        if (!musicMode) { musicMode = true; applyAudioOnly() }
+        if (!musicMode) {
+            // Music keeps its own speed (normal unless you change it there); the video speed waits.
+            videoSpeed = player.playbackParameters.speed
+            player.setPlaybackSpeed(prefs.getFloat("musicSpeed", 1f))
+            musicMode = true
+            applyAudioOnly()
+        }
         queue.clear()
         enqueueAll(upNext.filter { it.url != song.url })
         play(song)
@@ -505,6 +515,8 @@ class PlayerController(val app: Context, http: OkHttpClient) {
     /** A video was chosen: back to the normal video player. */
     fun leaveMusic() {
         if (!musicMode) return
+        prefs.edit().putFloat("musicSpeed", player.playbackParameters.speed).apply()
+        player.setPlaybackSpeed(videoSpeed)
         musicMode = false
         // The songs' Up next belongs to the Music tab: a video starts with an empty queue.
         queue.clear()
@@ -569,13 +581,42 @@ class PlayerController(val app: Context, http: OkHttpClient) {
         queue.firstOrNull()?.let { com.sourabh.jarvistube.data.Repo.prefetch(it.url) }
     }
 
+    /**
+     * The next Shorts start from the phone, not the network: their first ~half a megabyte of
+     * picture and sound goes into the media cache ahead of time (the same files and cache keys
+     * playback uses), so a swipe plays at once instead of showing a spinner.
+     */
+    fun preloadShort(video: VideoItem, info: StreamInfo) {
+        val default = com.sourabh.jarvistube.AppSettings.defaultQuality
+        val quality = if (default <= 0) autoHeight() else default
+        val v = pickVideo(info, quality)
+        val a = pickAudio(info)
+        fun key(url: String, itag: Int, extra: String = ""): String {
+            val clen = runCatching { url.toUri().getQueryParameter("clen") }.getOrNull().orEmpty()
+            return "${video.url}|$itag|$clen|$extra"
+        }
+        val jobs = listOfNotNull(
+            v?.takeIf { it.isVideoOnly }?.let { it.content to key(it.content, it.itag) },
+            a?.let { it.content to key(it.content, it.itag, it.audioTrackId.orEmpty()) }
+        )
+        scope.launch(Dispatchers.IO) {
+            jobs.forEach { (url, k) ->
+                runCatching {
+                    val spec = androidx.media3.datasource.DataSpec.Builder()
+                        .setUri(url).setPosition(0).setLength(512L * 1024).setKey(k).build()
+                    androidx.media3.datasource.cache.CacheWriter(cachedFactory.createDataSource(), spec, null, null).cache()
+                }
+            }
+        }
+    }
+
     /** Plays a downloaded file. */
     fun playLocal(item: SavedItem) {
         job?.cancel()
         segments = emptyList()
         val video = VideoItem(item.url, item.title, item.channel, item.thumb, item.durationSec, -1, null, false)
         _now.value = NowPlaying(video, loading = false, quality = 0)
-        com.sourabh.jarvistube.data.WatchHistory.add(video)
+        if (!musicMode) com.sourabh.jarvistube.data.WatchHistory.add(video)
         app.startService(Intent(app, PlaybackService::class.java))
         val meta = MediaMetadata.Builder().setTitle(item.title).setArtist(item.channel)
             .setArtworkUri(item.thumb?.toUri()).build()
@@ -623,6 +664,19 @@ class PlayerController(val app: Context, http: OkHttpClient) {
         }
     }
 
+    /**
+     * Back / forward by [deltaMs], landing exactly there. Short jumps stay inside what is already
+     * loaded (30 s ahead, a minute behind), so an exact seek costs nothing and never lands a few
+     * seconds off like a keyframe seek can.
+     */
+    fun seekBy(deltaMs: Long) {
+        val dur = player.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: Long.MAX_VALUE
+        val target = (player.currentPosition + deltaMs).coerceIn(0L, (dur - 500).coerceAtLeast(0L))
+        player.setSeekParameters(androidx.media3.exoplayer.SeekParameters.EXACT)
+        player.seekTo(target)
+        player.setSeekParameters(androidx.media3.exoplayer.SeekParameters.CLOSEST_SYNC)
+    }
+
     fun togglePlay() {
         // playWhenReady is what you asked for; isPlaying is also false while buffering, which made
         // Pause do nothing mid-buffer.
@@ -660,7 +714,8 @@ class PlayerController(val app: Context, http: OkHttpClient) {
                 return
             }
             // Saved here, for every video that really starts, with its full title and channel.
-            com.sourabh.jarvistube.data.WatchHistory.add(
+            // Songs from the Music tab never go into History (the Music tab has Recently played).
+            if (!musicMode) com.sourabh.jarvistube.data.WatchHistory.add(
                 video.copy(
                     title = info.name?.takeIf { it.isNotBlank() } ?: video.title,
                     channel = info.uploaderName?.takeIf { it.isNotBlank() } ?: video.channel,

@@ -1,5 +1,7 @@
 package com.sourabh.jarvistube.ui.you
 
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.background
 import com.sourabh.jarvistube.R
 import androidx.compose.ui.res.stringResource
 import com.sourabh.jarvistube.ui.theme.Corners
@@ -150,7 +152,23 @@ fun LazyListScope.historySection(
                     .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Thumb(row.video.thumb, Modifier.width(120.dp).height(68.dp).clip(Corners.medium))
+                // A big thumbnail with its length and how far you watched, like YouTube's history.
+                androidx.compose.foundation.layout.Box(Modifier.width(168.dp).height(95.dp).clip(Corners.medium)) {
+                    Thumb(row.video.thumb, Modifier.matchParentSize())
+                    val len = com.sourabh.jarvistube.ui.common.formatDuration(row.video.durationSec)
+                    if (len.isNotEmpty()) Text(
+                        len, color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp)
+                            .clip(Corners.tiny).background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.72f))
+                            .padding(horizontal = 5.dp, vertical = 1.dp)
+                    )
+                    val seen = remember(row.video.url) { com.sourabh.jarvistube.Graph.player.resumePositionMs(row.video.url) }
+                    val total = row.video.durationSec * 1000L
+                    if (seen > 0 && total > 0) androidx.compose.foundation.layout.Box(
+                        Modifier.align(Alignment.BottomStart).fillMaxWidth((seen.toFloat() / total).coerceIn(0.05f, 1f)).height(3.dp)
+                            .background(MaterialTheme.colorScheme.primary)
+                    )
+                }
                 Spacer(Modifier.size(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(row.video.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)

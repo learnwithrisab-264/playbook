@@ -438,14 +438,24 @@ class TubeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** One or two pages for five rotating searches, interleaved so no subject dominates. */
+    /**
+     * Your topics deserve the best videos: real videos (3+ minutes, not live) that many people
+     * watched (50k+ views, or 10k+ for a niche topic), most watched first.
+     */
+    private fun topQuality(list: List<VideoItem>): List<VideoItem> {
+        val real = list.filter { !it.isLive && !it.looksShort && (it.durationSec <= 0 || it.durationSec >= 180) }
+        val strong = real.filter { it.views >= 50_000 }.ifEmpty { real.filter { it.views >= 10_000 } }.ifEmpty { real }
+        return strong.distinctBy { it.url }.sortedByDescending { it.views }
+    }
+
     private suspend fun subjectMix(): List<VideoItem> = coroutineScope {
         val pages = rotatedTerms(5).map { term ->
             async {
                 runCatching {
                     val s = SearchSession(term)
                     val first = s.loadFirst()
-                    val all = if (kotlin.random.Random.nextBoolean() && s.hasMore) first + s.loadMore() else first
-                    all.shuffled()
+                    val all = if (s.hasMore) first + s.loadMore() else first
+                    topQuality(all)
                 }.getOrDefault(emptyList())
             }
         }.awaitAll()
@@ -561,7 +571,8 @@ class TubeViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Shorts searches: "Your topics Shorts" if picked, else Your topics, else the study pool. */
     private fun newShortsSessions() = rotatedTerms(5, AppSettings.effectiveShortsTopics.ifEmpty { AppSettings.userTopics.toList() }).map {
-        com.sourabh.jarvistube.data.ShortsSearch(it, com.sourabh.jarvistube.data.ShortsSearch.SORTS.random())
+        // Topic Shorts: by relevance or most viewed, never "newest" (fresh uploads are hit and miss).
+        com.sourabh.jarvistube.data.ShortsSearch(it, listOf(com.sourabh.jarvistube.data.ShortsSearch.SORTS[0], com.sourabh.jarvistube.data.ShortsSearch.SORTS[3]).random())
     }
 
     /** Pages of one search, read until a few unseen Shorts turn up. */
