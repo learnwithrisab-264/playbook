@@ -1,5 +1,9 @@
 package com.sourabh.jarvistube.ui.shorts
 
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.material.icons.rounded.BookmarkBorder
+import androidx.compose.material.icons.rounded.FastRewind
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Row
@@ -182,12 +186,51 @@ private fun ShortPage(
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var fast by remember { mutableStateOf(false) }
     var heldFast by remember { mutableStateOf(false) }
+    // Double-tap the left or right side: back or forward 10 s (taps in a row add up).
+    // A single tap there still pauses, just a moment later; the middle pauses at once.
+    var pendingTap by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    var lastSide by remember { mutableStateOf(0) }
+    var lastSeekAt by remember { mutableStateOf(0L) }
+    var seekBadge by remember { mutableStateOf<Pair<Int, Int>?>(null) } // side, seconds
+    var seekBadgeAt by remember { mutableStateOf(0L) }
+    LaunchedEffect(seekBadgeAt) {
+        if (seekBadge != null) { kotlinx.coroutines.delay(700); seekBadge = null }
+    }
+    // Dragging the seek bar: where it would land (shown big in the middle).
+    var scrubTo by remember { mutableStateOf<Long?>(null) }
     Box(
         Modifier.fillMaxSize().background(Color.Black).pointerInput(current != null) {
             detectTapGestures(
-                onTap = {
-                    if (heldFast) heldFast = false
-                    else if (current != null) controller.togglePlay()
+                onTap = { o ->
+                    if (heldFast) { heldFast = false; return@detectTapGestures }
+                    if (current == null) return@detectTapGestures
+                    val side = when {
+                        o.x < size.width * 0.3f -> -1
+                        o.x > size.width * 0.7f -> 1
+                        else -> 0
+                    }
+                    val t = android.os.SystemClock.uptimeMillis()
+                    val seeking = side != 0 && side == lastSide && t - lastSeekAt < 650
+                    if (side == 0) {
+                        pendingTap?.cancel(); lastSide = 0
+                        controller.togglePlay()
+                    } else if (pendingTap?.isActive == true && side == lastSide || seeking) {
+                        // Second (or later) tap on the same side: seek instead of pausing.
+                        pendingTap?.cancel()
+                        controller.seekBy(side * 10_000L)
+                        if (!controller.player.playWhenReady) controller.player.play()
+                        val before = seekBadge?.takeIf { it.first == side && seeking }?.second ?: 0
+                        seekBadge = side to before + 10
+                        seekBadgeAt = t
+                        lastSeekAt = t
+                    } else {
+                        lastSide = side
+                        lastSeekAt = 0L
+                        pendingTap = scope.launch {
+                            kotlinx.coroutines.delay(260)
+                            controller.togglePlay()
+                        }
+                    }
                 },
                 onPress = { o ->
                     heldFast = false // a new touch: a tap again, unless it turns into a hold
@@ -262,7 +305,7 @@ private fun ShortPage(
             Text(it, color = Color.White, modifier = Modifier.align(Alignment.Center).padding(32.dp))
         }
 
-        if (!compact) Column(
+        if (!compact && scrubTo == null) Column(
             Modifier.align(Alignment.BottomStart).fillMaxWidth()
                 .background(Brush.verticalGradient(listOf(Color.Transparent, OnVideo.scrim)))
                 .navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 40.dp, bottom = 16.dp)
@@ -289,12 +332,17 @@ private fun ShortPage(
         // Captions (English / Hindi, one clean line) when turned on with CC.
         if (current != null) com.sourabh.jarvistube.ui.player.CaptionOverlay(bottomInset = 150.dp, modifier = Modifier.matchParentSize())
         // Reels-style actions on the right: comments, captions, share.
-        if (!compact) Column(
+        if (!compact && scrubTo == null) Column(
             Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 8.dp, bottom = 110.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp)
         ) {
             ReelAction(Icons.AutoMirrored.Rounded.Comment, "Comments", onComments)
+            val saveContext = LocalContext.current
+            ReelAction(androidx.compose.material.icons.Icons.Rounded.BookmarkBorder, "Save") {
+                if (com.sourabh.jarvistube.data.Session.isSignedIn) com.sourabh.jarvistube.ui.you.SaveToPlaylist.open(video)
+                else android.widget.Toast.makeText(saveContext, "Sign in to save Shorts to your playlists", android.widget.Toast.LENGTH_SHORT).show()
+            }
             val ccOn = current?.subtitleId != null
             ReelAction(if (ccOn) Icons.Rounded.ClosedCaption else Icons.Rounded.ClosedCaptionOff, if (ccOn) "CC on" else "CC") {
                 current?.let { cur ->
@@ -311,7 +359,33 @@ private fun ShortPage(
                 context.startActivity(android.content.Intent.createChooser(send, "Share"))
             }
         }
-        if (current != null) ShortProgress(ui, Modifier.align(Alignment.BottomStart))
+        if (current != null && !compact) ShortSeekBar(ui, onScrub = { scrubTo = it }, modifier = Modifier.align(Alignment.BottomStart))
+        else if (current != null) ShortProgress(ui, Modifier.align(Alignment.BottomStart))
+        // While dragging the bar: the time it will jump to.
+        scrubTo?.let { to ->
+            Text(
+                clock(to) + " / " + clock(ui.duration),
+                color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier.align(Alignment.Center).clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 18.dp, vertical = 8.dp)
+            )
+        }
+        // Double-tap seek: "-10s" on the left or "+10s" on the right.
+        seekBadge?.let { (side, secs) ->
+            Row(
+                Modifier.align(if (side < 0) Alignment.CenterStart else Alignment.CenterEnd)
+                    .padding(horizontal = 36.dp).clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (side < 0) Icon(Icons.Rounded.FastRewind, null, tint = Color.White, modifier = Modifier.size(22.dp))
+                Text(
+                    (if (side < 0) " -" else "+") + secs + "s" + if (side > 0) " " else "",
+                    color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium
+                )
+                if (side > 0) Icon(Icons.Rounded.FastForward, null, tint = Color.White, modifier = Modifier.size(22.dp))
+            }
+        }
         // While held: a "2x ▶▶" badge at the top, as YouTube shows it.
         if (fast) Row(
             Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 16.dp)
@@ -323,6 +397,59 @@ private fun ShortPage(
             Spacer(Modifier.size(4.dp))
             Icon(Icons.Rounded.FastForward, null, tint = Color.White, modifier = Modifier.size(18.dp))
         }
+    }
+}
+
+private fun clock(ms: Long): String {
+    val t = (ms / 1000).coerceAtLeast(0)
+    return "%d:%02d".format(t / 60, t % 60)
+}
+
+/**
+ * The line at the bottom you can drag (or tap) to go back or forward, like YouTube Shorts.
+ * It grows while held; [onScrub] gets the target time while dragging, null when let go.
+ */
+@Composable
+private fun ShortSeekBar(ui: PlayerUi, onScrub: (Long?) -> Unit, modifier: Modifier) {
+    val player = Graph.player.player
+    var drag by remember { mutableStateOf<Float?>(null) }
+    val dur = ui.duration
+    val progress = drag ?: if (dur > 0) (ui.position.toFloat() / dur).coerceIn(0f, 1f) else 0f
+    val primary = MaterialTheme.colorScheme.primary
+    Box(
+        modifier.fillMaxWidth().height(32.dp).pointerInput(dur) {
+            if (dur <= 0) return@pointerInput
+            awaitEachGesture {
+                // Taken here (consumed), so the Short doesn't pause and the pager doesn't scroll.
+                val down = awaitFirstDown()
+                down.consume()
+                fun at(x: Float) = (x / size.width).coerceIn(0f, 1f)
+                drag = at(down.position.x); onScrub((drag!! * dur).toLong())
+                while (true) {
+                    val ev = awaitPointerEvent()
+                    val c = ev.changes.firstOrNull { it.id == down.id } ?: break
+                    c.consume()
+                    if (!c.pressed) break
+                    drag = at(c.position.x); onScrub((drag!! * dur).toLong())
+                }
+                drag?.let {
+                    player.setSeekParameters(androidx.media3.exoplayer.SeekParameters.EXACT)
+                    player.seekTo((it * dur).toLong())
+                    player.setSeekParameters(androidx.media3.exoplayer.SeekParameters.CLOSEST_SYNC)
+                    if (!player.playWhenReady) player.play()
+                }
+                drag = null; onScrub(null)
+            }
+        },
+        contentAlignment = Alignment.BottomStart
+    ) {
+        val h = if (drag != null) 6.dp else 2.dp
+        Box(Modifier.fillMaxWidth().height(h).background(Color.White.copy(alpha = if (drag != null) 0.3f else 0.15f)))
+        Box(Modifier.fillMaxWidth(progress).height(h).background(primary))
+        if (drag != null) Box(
+            Modifier.fillMaxWidth(progress).height(14.dp).padding(bottom = 0.dp),
+            contentAlignment = Alignment.CenterEnd
+        ) { Box(Modifier.size(14.dp).clip(CircleShape).background(primary)) }
     }
 }
 
