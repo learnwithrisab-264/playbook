@@ -121,12 +121,21 @@ fun ShortsViewerScreen(vm: TubeViewModel, viewer: ShortsViewer, ui: PlayerUi) {
         if (page >= items.size - 4) viewer.onMore()
     }
 
-    // Comments open over the reel, which keeps playing behind.
+    // Comments: the Short shrinks into the space above them and keeps playing, like YouTube.
     var commentsFor by remember { mutableStateOf<VideoItem?>(null) }
+    val compact = commentsFor != null
+    // Back closes the comments first (declared after the viewer's own Back, so it wins).
+    BackHandler(enabled = compact) { commentsFor = null }
+    val videoHeight by androidx.compose.animation.core.animateFloatAsState(
+        if (compact) 0.34f else 1f, androidx.compose.animation.core.tween(250), label = "shortHeight"
+    )
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        VerticalPager(state = pager, modifier = Modifier.fillMaxSize(), key = { items[it].url }) { page ->
+        VerticalPager(
+            state = pager, key = { items[it].url }, userScrollEnabled = !compact,
+            modifier = Modifier.fillMaxWidth().fillMaxHeight(videoHeight)
+        ) { page ->
             ShortPage(
-                items[page], ui, playing = page == pager.settledPage,
+                items[page], ui, playing = page == pager.settledPage, compact = compact,
                 onComments = { commentsFor = items[page] },
                 onChannel = { url, name -> vm.closeShorts(); vm.openChannel(url, name) }
             )
@@ -134,19 +143,15 @@ fun ShortsViewerScreen(vm: TubeViewModel, viewer: ShortsViewer, ui: PlayerUi) {
         commentsFor?.let { v ->
             val state = com.sourabh.jarvistube.ui.player.rememberComments(v.url)
             val links = com.sourabh.jarvistube.ui.player.rememberLinkActions(vm, v.url)
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)).clickable(
-                interactionSource = remember { MutableInteractionSource() }, indication = null
-            ) { commentsFor = null }) {
-                com.sourabh.jarvistube.ui.player.CommentsPanel(
-                    state, links,
-                    channelName = v.channel,
-                    channelAvatar = v.avatar,
-                    onClose = { commentsFor = null },
-                    modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.66f)
-                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
-                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
-                )
-            }
+            com.sourabh.jarvistube.ui.player.CommentsPanel(
+                state, links,
+                channelName = v.channel,
+                channelAvatar = v.avatar,
+                onClose = { commentsFor = null },
+                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.66f)
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+            )
         }
         IconButton(
             onClick = vm::closeShorts,
@@ -161,6 +166,8 @@ private fun ShortPage(
     video: VideoItem,
     ui: PlayerUi,
     playing: Boolean,
+    /** Comments are open: the Short sits small above them, without its title and buttons. */
+    compact: Boolean = false,
     onComments: () -> Unit = {},
     onChannel: (String, String) -> Unit = { _, _ -> }
 ) {
@@ -170,14 +177,18 @@ private fun ShortPage(
     val current = now?.takeIf { playing && it.video.url == video.url }
     val showVideo = current != null && !controller.audioOnly
 
-    // Double-tap to pause or play (a single tap does nothing, so scrolling stays calm).
-    // Press and hold near the left or right edge: 2x while you hold, like YouTube.
+    // One tap pauses or plays, like YouTube. Press and hold near the left or right edge:
+    // 2x while you hold (letting go of a hold doesn't count as a tap).
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var fast by remember { mutableStateOf(false) }
+    var heldFast by remember { mutableStateOf(false) }
     Box(
         Modifier.fillMaxSize().background(Color.Black).pointerInput(current != null) {
             detectTapGestures(
-                onDoubleTap = { if (current != null) controller.togglePlay() },
+                onTap = {
+                    if (heldFast) heldFast = false
+                    else if (current != null) controller.togglePlay()
+                },
                 onPress = { o ->
                     val edge = o.x < size.width * 0.2f || o.x > size.width * 0.8f
                     if (current == null || !edge) return@detectTapGestures
@@ -192,6 +203,7 @@ private fun ShortPage(
                     hold.cancel()
                     if (fast) {
                         fast = false
+                        heldFast = true
                         controller.player.setPlaybackSpeed(before)
                     }
                 }
@@ -245,7 +257,7 @@ private fun ShortPage(
             Text(it, color = Color.White, modifier = Modifier.align(Alignment.Center).padding(32.dp))
         }
 
-        Column(
+        if (!compact) Column(
             Modifier.align(Alignment.BottomStart).fillMaxWidth()
                 .background(Brush.verticalGradient(listOf(Color.Transparent, OnVideo.scrim)))
                 .navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 40.dp, bottom = 16.dp)
@@ -272,7 +284,7 @@ private fun ShortPage(
         // Captions (English / Hindi, one clean line) when turned on with CC.
         if (current != null) com.sourabh.jarvistube.ui.player.CaptionOverlay(bottomInset = 150.dp, modifier = Modifier.matchParentSize())
         // Reels-style actions on the right: comments, captions, share.
-        Column(
+        if (!compact) Column(
             Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 8.dp, bottom = 110.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp)
