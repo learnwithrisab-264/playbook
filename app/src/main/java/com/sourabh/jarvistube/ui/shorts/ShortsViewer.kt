@@ -190,11 +190,15 @@ private fun ShortPage(
                     else if (current != null) controller.togglePlay()
                 },
                 onPress = { o ->
+                    heldFast = false // a new touch: a tap again, unless it turns into a hold
                     val edge = o.x < size.width * 0.2f || o.x > size.width * 0.8f
                     if (current == null || !edge) return@detectTapGestures
                     val before = controller.player.playbackParameters.speed
                     val hold = scope.launch {
                         kotlinx.coroutines.delay(350)
+                        // Marked now, while still held: the tap check on release then knows
+                        // this was a hold (marking it after release raced the tap and paused).
+                        heldFast = true
                         fast = true
                         controller.player.setPlaybackSpeed(2f)
                         if (!controller.player.playWhenReady) controller.player.play()
@@ -203,8 +207,9 @@ private fun ShortPage(
                     hold.cancel()
                     if (fast) {
                         fast = false
-                        heldFast = true
                         controller.player.setPlaybackSpeed(before)
+                        // Keep playing after a 2x hold, whatever happened meanwhile.
+                        if (!controller.player.playWhenReady) controller.player.play()
                     }
                 }
             )

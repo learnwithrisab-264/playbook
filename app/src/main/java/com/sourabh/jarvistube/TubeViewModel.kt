@@ -572,14 +572,29 @@ class TubeViewModel(app: Application) : AndroidViewModel(app) {
     /** Shorts searches: "Your topics Shorts" if picked, else Your topics, else the study pool. */
     private fun newShortsSessions() = rotatedTerms(5, AppSettings.effectiveShortsTopics.ifEmpty { AppSettings.userTopics.toList() }).map {
         // Topic Shorts: by relevance or most viewed, never "newest" (fresh uploads are hit and miss).
-        com.sourabh.jarvistube.data.ShortsSearch(it, listOf(com.sourabh.jarvistube.data.ShortsSearch.SORTS[0], com.sourabh.jarvistube.data.ShortsSearch.SORTS[3]).random())
+        com.sourabh.jarvistube.data.ShortsSearch(it, listOf(
+            com.sourabh.jarvistube.data.ShortsSearch.SORTS[0],
+            com.sourabh.jarvistube.data.ShortsSearch.SORTS[3],
+            com.sourabh.jarvistube.data.ShortsSearch.SORTS[3]
+        ).random())
     }
 
     /** Pages of one search, read until a few unseen Shorts turn up. */
     private suspend fun freshShorts(s: com.sourabh.jarvistube.data.ShortsSearch): List<VideoItem> {
         val got = ArrayList<VideoItem>()
         repeat(3) { if (s.hasMore && SeenVideos.unseen(Feed.Shorts, got).size < 8) got += s.load() }
-        return got.shuffled()
+        return premiumShorts(got)
+    }
+
+    /**
+     * Reels-level Shorts for your topics: proven ones first. 200k+ views where there are enough,
+     * else 50k+, most watched first; ones without a view count go last.
+     */
+    private fun premiumShorts(list: List<VideoItem>): List<VideoItem> {
+        val all = list.distinctBy { it.url }
+        val top = all.filter { it.views >= 200_000 }
+        val good = if (top.size >= 4) top else all.filter { it.views >= 50_000 }.ifEmpty { all }
+        return good.sortedByDescending { it.views }
     }
 
     /** What Pull to refresh runs. Signed in: the account's Shorts; if that fails, topic searches. */

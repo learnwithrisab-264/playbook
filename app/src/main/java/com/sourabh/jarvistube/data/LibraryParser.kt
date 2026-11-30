@@ -129,6 +129,14 @@ object LibraryParser {
         return out to token
     }
 
+    /** "1.2M views" -> 1200000, "345K views" -> 345000, "12,345 views" -> 12345; -1 if unknown. */
+    fun viewsOf(text: String?): Long {
+        val m = Regex("""([\d.,]+)\s*([KMB]?)""", RegexOption.IGNORE_CASE).find(text.orEmpty()) ?: return -1
+        val n = m.groupValues[1].replace(",", "").toDoubleOrNull() ?: return -1
+        val x = when (m.groupValues[2].uppercase()) { "K" -> 1e3; "M" -> 1e6; "B" -> 1e9; else -> 1.0 }
+        return (n * x).toLong()
+    }
+
     private fun short(o: JSONObject): VideoItem? {
         val id = o.optString("entityId").removePrefix("shorts-shelf-item-").ifEmpty { return null }
         val title = o.optJSONObject("overlayMetadata")?.optJSONObject("primaryText")?.optString("content").orEmpty()
@@ -141,7 +149,7 @@ object LibraryParser {
             thumb = findFirstArray(o.optJSONObject("thumbnail"), "sources")?.let { lastThumb(it) }
                 ?: "https://i.ytimg.com/vi/$id/hqdefault.jpg",
             durationSec = 0,
-            views = -1,
+            views = viewsOf(o.optJSONObject("overlayMetadata")?.optJSONObject("secondaryText")?.optString("content")),
             uploaded = o.optJSONObject("overlayMetadata")?.optJSONObject("secondaryText")?.optString("content")?.ifEmpty { null },
             isLive = false,
             isShort = true
