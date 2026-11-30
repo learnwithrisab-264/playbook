@@ -1,5 +1,7 @@
 package com.sourabh.jarvistube.ui.shorts
 
+import androidx.compose.ui.draw.alpha
+import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.material.icons.rounded.BookmarkBorder
@@ -305,11 +307,17 @@ private fun ShortPage(
             Text(it, color = Color.White, modifier = Modifier.align(Alignment.Center).padding(32.dp))
         }
 
-        if (!compact && scrubTo == null) Column(
+        if (!compact) Column(
             Modifier.align(Alignment.BottomStart).fillMaxWidth()
                 .background(Brush.verticalGradient(listOf(Color.Transparent, OnVideo.scrim)))
-                .navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 40.dp, bottom = 52.dp)
+                .navigationBarsPadding().padding(top = 40.dp, bottom = 18.dp)
         ) {
+            // Timeline first, the text under it. Before the Short starts, a gap of the same height
+            // keeps the text from jumping.
+            if (current != null) ShortSeekBar(ui, onScrub = { scrubTo = it }, modifier = Modifier)
+            else Spacer(Modifier.height(40.dp))
+            // While dragging, the text fades out (kept in place so the bar doesn't move).
+            Column(Modifier.padding(horizontal = 16.dp).alpha(if (scrubTo != null) 0f else 1f)) {
             val channel = current?.info?.uploaderName ?: video.channel
             val channelUrl = current?.info?.uploaderUrl?.takeIf { it.isNotBlank() } ?: video.channelUrl
             if (channel.isNotBlank()) {
@@ -328,16 +336,30 @@ private fun ShortPage(
                 style = MaterialTheme.typography.bodyMedium,
                 maxLines = 2, overflow = TextOverflow.Ellipsis
             )
+            }
         }
         // Captions (English / Hindi, one clean line) when turned on with CC.
         if (current != null) com.sourabh.jarvistube.ui.player.CaptionOverlay(bottomInset = 150.dp, modifier = Modifier.matchParentSize())
         // Reels-style actions on the right: comments, captions, share.
         if (!compact && scrubTo == null) Column(
-            Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 8.dp, bottom = 110.dp),
+            Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 8.dp, bottom = 150.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp)
         ) {
-            ReelAction(Icons.AutoMirrored.Rounded.Comment, "Comments", onComments)
+            // Quality: the resolutions this Short really offers (Auto picks from the network).
+            var qualityMenu by remember { mutableStateOf(false) }
+            Box {
+                val h = current?.playingHeight ?: 0
+                ReelAction(Icons.Rounded.HighQuality, when {
+                    current == null -> "Quality"
+                    current.autoQuality -> if (h > 0) "Auto ${h}p" else "Auto"
+                    h > 0 -> "${h}p"
+                    else -> "Quality"
+                }) {
+                    if (current?.heights?.isNotEmpty() == true) qualityMenu = true
+                }
+                current?.let { com.sourabh.jarvistube.ui.player.QualityMenu(it, qualityMenu) { qualityMenu = false } }
+            }
             val saveContext = LocalContext.current
             ReelAction(androidx.compose.material.icons.Icons.Rounded.BookmarkBorder, "Save") {
                 if (com.sourabh.jarvistube.data.Session.isSignedIn) com.sourabh.jarvistube.ui.you.SaveToPlaylist.open(video)
@@ -359,8 +381,7 @@ private fun ShortPage(
                 context.startActivity(android.content.Intent.createChooser(send, "Share"))
             }
         }
-        if (current != null && !compact) ShortSeekBar(ui, onScrub = { scrubTo = it }, modifier = Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(bottom = 26.dp))
-        else if (current != null) ShortProgress(ui, Modifier.align(Alignment.BottomStart))
+        if (current != null && compact) ShortProgress(ui, Modifier.align(Alignment.BottomStart))
         // While dragging the bar: the time it will jump to.
         scrubTo?.let { to ->
             Text(
