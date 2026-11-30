@@ -1,5 +1,8 @@
 package com.sourabh.jarvistube.ui.channel
 
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Search
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -184,7 +187,33 @@ internal fun ChannelScreen(vm: TubeViewModel, page: Page.Channel, bottomPadding:
         }
     }
 
-    LaunchedEffect(selected, channelId) { if (selected != "Home") open(selected) }
+    // Search inside this channel: the results show as a "Search" list in place of the tab.
+    var searchOpen by rememberSaveable(page.url) { mutableStateOf(false) }
+    var query by rememberSaveable(page.url) { mutableStateOf("") }
+    var searched by rememberSaveable(page.url) { mutableStateOf("") }
+    var beforeSearch by rememberSaveable(page.url) { mutableStateOf("Home") }
+    fun closeSearch() {
+        searchOpen = false
+        if (selected == "Search") selected = beforeSearch
+        tabs.remove("Search"); searched = ""; query = ""
+    }
+    fun runSearch() {
+        val id = channelId ?: return
+        val q = query.trim()
+        if (q.isEmpty()) return
+        if (selected != "Search") beforeSearch = selected
+        selected = "Search"
+        searched = q
+        tabs["Search"] = TabUi(loading = true)
+        scope.launch {
+            tabs["Search"] = runCatching { TabUi(ChannelBrowse.search(id, q)) }
+                .getOrElse { TabUi(error = it.message ?: "Couldn't search") }
+            listState.animateScrollToItem(2) // the tabs, with the results right under them
+        }
+    }
+    androidx.activity.compose.BackHandler(enabled = searchOpen) { closeSearch() }
+
+    LaunchedEffect(selected, channelId) { if (selected != "Home" && selected != "Search") open(selected) }
     val ui = tabs[selected] ?: TabUi(loading = true)
 
     LazyColumn(
@@ -193,9 +222,35 @@ internal fun ChannelScreen(vm: TubeViewModel, page: Page.Channel, bottomPadding:
         contentPadding = PaddingValues(bottom = bottomPadding + 16.dp)
     ) {
         item {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (searchOpen) Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { closeSearch() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Close search") }
+                val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+                val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+                LaunchedEffect(Unit) { focus.requestFocus(); keyboard?.show() }
+                androidx.compose.material3.TextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    singleLine = true,
+                    placeholder = { Text("Search " + (head?.name?.ifBlank { null } ?: page.name)) },
+                    trailingIcon = {
+                        if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Rounded.Close, "Clear") }
+                    },
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { keyboard?.hide(); runSearch() }),
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+                    colors = androidx.compose.material3.TextFieldDefaults.colors(
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                    ),
+                    modifier = Modifier.weight(1f).padding(vertical = 6.dp, horizontal = 4.dp).focusRequester(focus)
+                )
+            } else Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = vm::popPage) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
                 Spacer(Modifier.weight(1f))
+                // Search this channel's videos.
+                if (channelId != null) IconButton(onClick = { searchOpen = true }) { Icon(Icons.Rounded.Search, "Search this channel") }
                 basic?.let { UploadBell(it.ref) }
                 IconButton(onClick = {
                     val send = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, basic?.ref?.url ?: page.url) }
@@ -211,14 +266,15 @@ internal fun ChannelScreen(vm: TubeViewModel, page: Page.Channel, bottomPadding:
         }
         item { ChannelHeaderView(h, basic, page.name) }
         stickyHeader {
-            val index = shownTabs.indexOfFirst { it.title == selected }.coerceAtLeast(0)
+            val found = shownTabs.indexOfFirst { it.title == selected }
+            val index = found.coerceAtLeast(0)
             ScrollableTabRow(
                 selectedTabIndex = index,
                 edgePadding = 8.dp,
                 containerColor = MaterialTheme.colorScheme.background,
                 contentColor = MaterialTheme.colorScheme.onSurface,
                 indicator = { positions ->
-                    if (index < positions.size) TabRowDefaults.SecondaryIndicator(
+                    if (found >= 0 && index < positions.size) TabRowDefaults.SecondaryIndicator(
                         Modifier.tabIndicatorOffset(positions[index]), height = 3.dp, color = MaterialTheme.colorScheme.primary
                     )
                 },
@@ -239,8 +295,20 @@ internal fun ChannelScreen(vm: TubeViewModel, page: Page.Channel, bottomPadding:
                 }
             }
         }
+        // Search results: what was searched, and a way back to the tabs.
+        if (selected == "Search") item {
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Results for \u201C" + searched + "\u201D",
+                    style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
+                    maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                androidx.compose.material3.TextButton(onClick = { closeSearch() }) { Text("Clear") }
+            }
+        }
         // Sort chips (Latest / Popular / Oldest) when the tab has them.
-        if (ui.page.chips.isNotEmpty()) item {
+        if (selected != "Search" && ui.page.chips.isNotEmpty()) item {
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(ui.page.chips.size) { i -> TopicChip(ui.page.chips[i].first, ui.chip == i) { sort(selected, i) } }
             }
@@ -250,7 +318,7 @@ internal fun ChannelScreen(vm: TubeViewModel, page: Page.Channel, bottomPadding:
         when {
             ui.loading && empty -> items(3) { VideoCardSkeleton() }
             ui.error != null && empty -> item { ErrorBox(ui.error, onRetry = { tabs.remove(selected); open(selected) }) }
-            empty -> item { EmptyLine("Nothing here yet.") }
+            empty -> item { EmptyLine(if (selected == "Search") "No videos on this channel match \u201C$searched\u201D." else "Nothing here yet.") }
             selected == "Shorts" -> {
                 val rows = p.shorts.chunked(2)
                 items(rows.size) { r ->

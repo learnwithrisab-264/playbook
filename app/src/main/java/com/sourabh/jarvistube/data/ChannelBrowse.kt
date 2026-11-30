@@ -107,6 +107,14 @@ object ChannelBrowse {
         page(post(JSONObject().put("browseId", channelId).put("params", params)))
     }
 
+    /** Videos of this channel only that match [query] (YouTube's own channel search). */
+    suspend fun search(channelId: String, query: String): ChannelTabPage = withContext(Dispatchers.IO) {
+        page(post(JSONObject().put("browseId", channelId).put("params", SEARCH_PARAMS).put("query", query)))
+    }
+
+    /** The "search" tab of a channel page. */
+    private const val SEARCH_PARAMS = "EgZzZWFyY2jyBgQKAloA"
+
     /** Next page, or a sort chip's list (Latest / Popular / Oldest). */
     suspend fun more(token: String): ChannelTabPage = withContext(Dispatchers.IO) {
         page(post(JSONObject().put("continuation", token)))
