@@ -340,6 +340,8 @@ private fun ShortPage(
             }
         }
         // Actions at the top right, in this order: Quality, Comments, Save, Share (no captions in Shorts).
+        // Captions (one clean line) when turned on with the CC button.
+        if (current != null) com.sourabh.jarvistube.ui.player.CaptionOverlay(bottomInset = 140.dp, modifier = Modifier.matchParentSize())
         // Quality and Comments right of the back arrow; Save and Share at the top right.
         if (!compact && scrubTo == null) Row(
             Modifier.align(Alignment.TopStart).statusBarsPadding().padding(start = 56.dp, top = 2.dp),
@@ -367,6 +369,16 @@ private fun ShortPage(
             verticalAlignment = Alignment.Top,
             horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp)
         ) {
+            // Captions on/off (English first), just left of Save.
+            val ccContext = LocalContext.current
+            val ccOn = current?.subtitleId != null
+            ReelAction(if (ccOn) Icons.Rounded.ClosedCaption else Icons.Rounded.ClosedCaptionOff, if (ccOn) "Captions on" else "Captions") {
+                current?.let { cur ->
+                    if (ccOn) controller.setSubtitle(null)
+                    else (cur.subtitles.firstOrNull { it.id == "en" } ?: cur.subtitles.firstOrNull())?.let { controller.setSubtitle(it.id) }
+                        ?: android.widget.Toast.makeText(ccContext, "No captions for this Short", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }
             val saveContext = LocalContext.current
             val saved = video.url in ShortSaves.urls
             ReelAction(
