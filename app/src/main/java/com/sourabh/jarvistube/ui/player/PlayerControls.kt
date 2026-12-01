@@ -183,26 +183,6 @@ internal fun Controls(
             }
             StudyLockButton(now)
                 }
-            // Upright full screen: the title gets its own line under the buttons, two lines long.
-            if (fullscreen && !androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }) {
-                Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 2.dp)) {
-                    Text(
-                        now.info?.name ?: now.video.title,
-                        color = Color.White,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        now.info?.uploaderName ?: now.video.channel,
-                        color = Color.White.copy(alpha = 0.75f),
-                        style = MaterialTheme.typography.labelMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
         }
 
         // Center transport (hidden while scrubbing, so the preview has the screen).
@@ -287,18 +267,25 @@ internal fun Controls(
                 onScrub = { scrubMs = it; onDragging(it != null) }
             )
             if (fullscreen) FullscreenActions(now, onComments, onMoreVideos)
-            // Upright full screen: the way to the normal page, like tapping "Related videos hidden".
-            if (fullscreen && onDetails != null) {
-                Row(
-                    Modifier.align(Alignment.CenterHorizontally).padding(top = 6.dp).clip(CircleShape)
-                        .clickable(onClick = onDetails)
-                        .background(Color.White.copy(alpha = 0.12f))
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Rounded.KeyboardArrowUp, null, tint = Color.White, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Details, comments & related", color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+            // Upright full screen: the title and channel at the bottom, under the buttons
+            // (where the "Details, comments & related" pill was).
+            if (fullscreen && !androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }) {
+                Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 4.dp)) {
+                    Text(
+                        now.info?.name ?: now.video.title,
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        now.info?.uploaderName ?: now.video.channel,
+                        color = Color.White.copy(alpha = 0.75f),
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
             Spacer(Modifier.height(if (fullscreen) 6.dp else 0.dp))

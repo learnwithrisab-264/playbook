@@ -505,16 +505,6 @@ private fun ShortProgress(ui: PlayerUi, modifier: Modifier) {
 
 @Composable
 private fun ReelAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
-    Column(
-        Modifier.clip(CircleShape).clickable(onClick = onClick).padding(6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Icon(icon, label, tint = Color.White, modifier = Modifier.size(28.dp))
-        Text(
-            label, color = Color.White, maxLines = 1,
-            style = MaterialTheme.typography.labelSmall.copy(
-                shadow = androidx.compose.ui.graphics.Shadow(Color.Black, androidx.compose.ui.geometry.Offset(0f, 1f), 6f)
-            )
-        )
-    }
+    // Icon only, like the video player's buttons (48 dp to tap, 24 dp icon); the name stays for TalkBack.
+    IconButton(onClick = onClick) { Icon(icon, label, tint = Color.White, modifier = Modifier.size(24.dp)) }
 }
