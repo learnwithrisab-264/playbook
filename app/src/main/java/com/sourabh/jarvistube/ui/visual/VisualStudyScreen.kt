@@ -14,6 +14,10 @@ import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
@@ -90,10 +94,26 @@ fun VisualStudyScreen(vm: TubeViewModel, bottomPadding: Dp) {
             }
         }
     }
-    AndroidView(
-        factory = { web },
-        modifier = Modifier.fillMaxSize().background(Color(0xFF0E1116)).statusBarsPadding().padding(bottom = bottomPadding)
-    )
+    androidx.compose.foundation.layout.Column(
+        Modifier.fillMaxSize().background(Color(0xFF0E1116)).statusBarsPadding().padding(bottom = bottomPadding)
+    ) {
+        // While locked: how long is left.
+        if (com.sourabh.jarvistube.data.VisualMode.locked) androidx.compose.foundation.layout.Row(
+            Modifier.fillMaxWidth().background(Color(0xFF1F2630)).padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+        ) {
+            androidx.compose.material3.Icon(
+                androidx.compose.material.icons.Icons.Rounded.Lock, null,
+                tint = Color(0xFF22D3EE), modifier = Modifier.size(18.dp)
+            )
+            androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
+            androidx.compose.material3.Text(
+                "Visual Study locked · " + com.sourabh.jarvistube.data.VisualMode.leftText() + " left",
+                color = Color(0xFFE6EDF3), style = androidx.compose.material3.MaterialTheme.typography.labelLarge
+            )
+        }
+        AndroidView(factory = { web }, modifier = Modifier.fillMaxWidth().weight(1f))
+    }
 }
 
 /** A Visual Study simulation is on screen (the floating video hides meanwhile). */

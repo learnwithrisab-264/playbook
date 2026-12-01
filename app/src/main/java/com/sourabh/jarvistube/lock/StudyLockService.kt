@@ -127,7 +127,12 @@ class LockBootReceiver : BroadcastReceiver() {
 /** For development only. Protected by DUMP, so only adb on a computer can send it: nothing on the phone can. */
 class LockEndReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        // Test only, from adb: --ei visualLockMinutes 2 starts a short Visual Study lock instead
+        // (and ends nothing).
+        val testMinutes = intent.getIntExtra("visualLockMinutes", 0)
+        if (testMinutes > 0) { com.sourabh.jarvistube.data.VisualMode.lockMinutes(testMinutes); return }
         Graph.study.endLockEarly()
+        com.sourabh.jarvistube.data.VisualMode.endLockEarly()
         if (intent.getBooleanExtra("resetExits", false)) Graph.study.resetExitUses()
     }
 }

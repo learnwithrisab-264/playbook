@@ -29,6 +29,7 @@ class JarvisTubeApp : Application() {
         com.sourabh.jarvistube.data.TrustedClock.init(this)
         com.sourabh.jarvistube.data.Session.init(this)
         AppSettings.init(this)
+        com.sourabh.jarvistube.data.VisualMode.init(this)
         NewPipe.init(AppDownloader(client), AppSettings.localization(), AppSettings.contentCountry())
         Graph.player = PlayerController(this, client)
         Graph.study = StudyState(this)

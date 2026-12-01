@@ -378,23 +378,33 @@ private fun AppRoot(vm: TubeViewModel, inPip: Boolean) {
     // scheduled window or timed video lock (the bar stays visible during a video lock).
     // Home (recommendations or your channels), Shorts and You. Study lives in Settings; it takes
     // the whole screen only while a focus session runs.
-    val tabs = Tab.entries.filter {
-        (it != Tab.Shorts || (vm.shortsAllowed && AppSettings.showShorts)) && it != Tab.Study &&
-            (it != Tab.Music || (!study.active && !study.lockActive))
+    val visual = com.sourabh.jarvistube.data.VisualMode
+    // Visual Study lock: only Visual Study. Visual Study mode: Visual Study and You (to switch it off).
+    val tabs = when {
+        visual.locked -> listOf(Tab.Visual)
+        visual.on -> listOf(Tab.Visual, Tab.You)
+        else -> Tab.entries.filter {
+            (it != Tab.Shorts || (vm.shortsAllowed && AppSettings.showShorts)) && it != Tab.Study &&
+                (it != Tab.Music || (!study.active && !study.lockActive))
+        }
+    }
+    // The lock's countdown, and its end, while the app is open.
+    LaunchedEffect(visual.locked) {
+        while (visual.locked) { visual.tick(); kotlinx.coroutines.delay(1000) }
     }
     /** Home is recommendations; during a session or lock it shows only your channels instead. */
     val homeRecommends = vm.recommendedAllowed
     val feedState = rememberLazyListState()
     val shownTab = when {
         study.active -> Tab.Study
-        tab !in tabs -> Tab.Home
+        tab !in tabs -> tabs.first()
         else -> tab
     }
     val recommendedState = rememberLazyListState()
     val barScope = androidx.compose.runtime.rememberCoroutineScope()
     val shortsState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     // Don't jump back to Recommended when a lock ends: the user lands on Home instead.
-    LaunchedEffect(tabs) { if (tab !in tabs) tab = Tab.Home }
+    LaunchedEffect(tabs) { if (tab !in tabs) tab = tabs.first() }
 
     LaunchedEffect(now == null) { if (now == null) vm.playerExpanded = false }
     // A video took over (or playback stopped): the music player closes.

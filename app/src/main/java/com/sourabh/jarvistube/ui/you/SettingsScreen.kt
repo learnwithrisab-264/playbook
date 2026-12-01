@@ -167,6 +167,12 @@ fun SettingsScreen(
             item {
                 SettingsGroup {
                     CategoryRow(Icons.Rounded.School, "Saved", "Plan, focus sessions, Lock Study Session, limits", onClick = onOpenStudy)
+                }
+            }
+            // Visual Study mode and lock, right under Saved.
+            item { com.sourabh.jarvistube.ui.visual.VisualStudyCard() }
+            item {
+                SettingsGroup {
                     CategoryRow(Icons.Rounded.Lock, "Privacy", "Watch and search history") { page = "privacy" }
                 }
             }
