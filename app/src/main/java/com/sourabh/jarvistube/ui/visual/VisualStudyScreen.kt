@@ -50,9 +50,55 @@ fun VisualStudyScreen(vm: TubeViewModel, bottomPadding: Dp) {
     val context = LocalContext.current
     val active = LocalTabActive.current
     var inWatch by remember { mutableStateOf(false) }
+    var askPhoto by remember { mutableStateOf(false) }
     val web = remember {
-        VisualStudyWeb.create(context, onPlay = { vm.play(it) }, onInWatch = { inWatch = it })
+        VisualStudyWeb.create(context, onPlay = { vm.play(it) }, onInWatch = { inWatch = it }, onPhoto = { askPhoto = true })
     }
+    // Photo of a question: read its text on the phone, then Visual Study searches it.
+    fun read(uri: android.net.Uri) {
+        web.evaluateJavascript("pbPhotoStatus('Reading the question from your photo…', false)", null)
+        val image = runCatching { com.google.mlkit.vision.common.InputImage.fromFilePath(context, uri) }.getOrElse {
+            web.evaluateJavascript("pbPhotoStatus('Couldn\\'t open that photo.', true)", null); return
+        }
+        com.google.mlkit.vision.text.TextRecognition.getClient(com.google.mlkit.vision.text.latin.TextRecognizerOptions.DEFAULT_OPTIONS)
+            .process(image)
+            .addOnSuccessListener { r -> web.evaluateJavascript("pbPhotoText(${org.json.JSONObject.quote(r.text)})", null) }
+            .addOnFailureListener { e ->
+                val msg = if (e.message.orEmpty().contains("download", true)) "The text reader is still getting ready. Try again in a minute."
+                    else "Couldn\'t read the photo. Try a sharper, closer photo."
+                web.evaluateJavascript("pbPhotoStatus(${org.json.JSONObject.quote(msg)}, true)", null)
+            }
+    }
+    val gallery = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()
+    ) { uri -> uri?.let(::read) }
+    var shotUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    val camera = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.TakePicture()
+    ) { ok -> if (ok) shotUri?.let(::read) }
+    if (askPhoto) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { askPhoto = false },
+        title = { androidx.compose.material3.Text("Photo of a question") },
+        text = { androidx.compose.material3.Text("Take a photo of the question, or pick a screenshot. Only the question is read; the answer options are left out.") },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = {
+                askPhoto = false
+                val dir = java.io.File(context.cacheDir, "questions").apply { mkdirs() }
+                val file = java.io.File(dir, "question.jpg")
+                val uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".photos", file)
+                shotUri = uri
+                runCatching { camera.launch(uri) }
+            }) { androidx.compose.material3.Text("Take photo") }
+        },
+        dismissButton = {
+            androidx.compose.material3.TextButton(onClick = {
+                askPhoto = false
+                gallery.launch(androidx.activity.result.PickVisualMediaRequest(
+                    androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly
+                ))
+            }) { androidx.compose.material3.Text("Choose from gallery") }
+        }
+    )
     // Back from a result goes to Visual Study's start page (the player, pages and search come first).
     BackHandler(enabled = active && inWatch && !vm.playerExpanded && vm.pages.isEmpty() && !vm.searchOpen) {
         web.evaluateJavascript("pbBack()", null)
@@ -199,7 +245,7 @@ private object VisualStudyWeb {
     const val UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"
 
     @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
-    fun create(context: Context, onPlay: (VideoItem) -> Unit, onInWatch: (Boolean) -> Unit): WebView {
+    fun create(context: Context, onPlay: (VideoItem) -> Unit, onInWatch: (Boolean) -> Unit, onPhoto: () -> Unit): WebView {
         val main = Handler(Looper.getMainLooper())
         return WebView(context).apply {
             setBackgroundColor(AColor.parseColor("#0E1116"))
@@ -240,6 +286,10 @@ private object VisualStudyWeb {
                         if (on) Graph.player.player.pause()
                     }
                 }
+
+                /** The camera button in Visual Study's search bar. */
+                @JavascriptInterface
+                fun photo() { main.post { onPhoto() } }
 
                 @JavascriptInterface
                 fun inWatch(on: Boolean) { main.post { onInWatch(on) } }

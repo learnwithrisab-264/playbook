@@ -227,6 +227,36 @@ function pbBack() {
 }
 function inWatch(on) { try { window.PlayBook && window.PlayBook.inWatch(on); } catch {} }
 
+// ---- Photo of a question (inside PlayBook) ----
+// The text read from the photo: keep the question, drop headers, answer options and stray labels.
+function cleanOcr(text) {
+  const lines = String(text || "").split(/\n+/).map((l) => l.trim()).filter(Boolean);
+  const out = [];
+  for (const l of lines) {
+    if (/^\(?[A-Da-d1-4][.)]\s*/.test(l) && out.length) break;           // first answer option: stop
+    if (/^(question|q\.?\s*\d*|solution|answer)\s*[:.]?$/i.test(l)) continue; // "Question" header
+    if (l.length <= 2) continue;                                            // stray labels from the figure
+    out.push(l);
+  }
+  return out.join(" ")
+    .replace(/\*/g, "x")          // the reader often sees an italic x as "*"
+    .replace(/\s+/g, " ").replace(/\s+([,.?])/g, "$1").trim().slice(0, 400);
+}
+function pbPhotoText(text) {
+  const q = cleanOcr(text);
+  if (!q) { setStatus("No question text found in that photo. Try a sharper, closer photo.", true); return; }
+  $("#q").value = q;
+  search(q);
+}
+function pbPhotoStatus(msg, isError) {
+  $("#home").hidden = true; $("#watch").hidden = true; inWatch(true);
+  setStatus(isError ? esc(msg) : `<div class="spinner"></div>${esc(msg)}`, isError);
+}
+if (window.PlayBook) {
+  $("#photo").hidden = false;
+  $("#photo").onclick = () => { try { window.PlayBook.photo(); } catch {} };
+}
+
 function renderList() {
   $("#list").replaceChildren(...state.results.map((v, i) => {
     const li = document.createElement("li");

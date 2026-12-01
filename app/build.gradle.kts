@@ -64,6 +64,8 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
 
     implementation(platform(libs.androidx.compose.bom))
+    // Visual Study: reads the text of a photographed question, on the phone (Google Play services).
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.1")
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material.icons.extended)

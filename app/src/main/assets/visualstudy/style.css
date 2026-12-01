@@ -134,3 +134,8 @@ main { max-width: 1400px; margin: 0 auto; padding: 24px; }
 .chapter { text-align: left; padding: 8px 10px; border-radius: 10px; border: 0; background: transparent; cursor: pointer; }
 .chapter .t { color: var(--accent-2); font-variant-numeric: tabular-nums; margin-right: 6px; }
 .chapter.active { background: var(--panel-2); }
+
+/* Photo of a question */
+.search > button.photo { padding: 9px 13px; font-size: 18px; line-height: 1; background: var(--panel);
+  border: 1px solid var(--border); }
+.search > button.photo[hidden] { display: none; }

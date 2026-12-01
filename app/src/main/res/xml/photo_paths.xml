@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Photos of questions taken for Visual Study: kept in the app's cache, replaced each time. -->
+<paths>
+    <cache-path name="questions" path="questions/" />
+</paths>

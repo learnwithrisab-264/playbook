@@ -193,6 +193,8 @@
       test: /induc(ed|tion|tance)|faraday|lenz|flux linkage|motional emf|eddy current|rod (moving|sliding)|rod .*moves/, query: "electromagnetic induction faraday lenz law animation" },
     { name: "Charged particle in a magnetic field", hint: "F = qv × B is always sideways, so the particle circles (or spirals) with r = mv/qB.",
       test: /lorentz|cyclotron|charged particle.*(magnetic|field)|(electron|proton|particle).*enters.*field|helical|velocity selector/, query: "charged particle in magnetic field animation lorentz force" },
+    { name: "Magnetic field of straight current-carrying wires", hint: "Each long wire makes circles of field around it (B = μ₀i / 2πr, right-hand rule); at a point, add the fields of all the wires as vectors.",
+      test: /magnetic field (at|on) (a |the )?point|field at (a |the )?point .*(wire|current)|(infinite|long|straight) (current.carrying )?wires?/, query: "magnetic field due to infinite straight current carrying wire right hand rule animation" },
     { name: "Magnetic field of currents", hint: "Currents create circular magnetic fields (right-hand rule); a solenoid makes a uniform field inside.",
       test: /biot|ampere'?s (circuital )?law|solenoid|toroid|magnetic field (at|due to|inside|at the cent(re|er))|current.carrying (wire|loop|coil)|force between.*wires|magnetic moment/, query: "magnetic field of current carrying wire solenoid animation" },
     { name: "Magnetism & matter", hint: "Materials respond to fields: dia- repel weakly, para- attract weakly, ferro- strongly (domains).",
