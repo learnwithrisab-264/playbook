@@ -235,12 +235,9 @@ class PlayerController(val app: Context, http: OkHttpClient) {
                         resumedFrom = 0
                         player.seekTo(0)
                         player.play()
-                    } else if (!playNext()) {
-                        // Nothing queued: on to the best related video, like YouTube's autoplay.
-                        // Not for Shorts (they loop) or songs (the Music tab has its own queue);
-                        // a study lock finds nothing allowed and just stops.
-                        val cur = _now.value
-                        if (cur != null && !musicMode && !cur.video.isShort) autoplayNext(cur)
+                    } else {
+                        // Only what you queued plays next; no autoplay of related videos.
+                        playNext()
                     }
                 }
             }
@@ -342,19 +339,6 @@ class PlayerController(val app: Context, http: OkHttpClient) {
             }
         }
         return false
-    }
-
-    /** After a video ends with an empty queue: the related pick, announced as "Up next". */
-    private fun autoplayNext(cur: NowPlaying) {
-        nextJob?.cancel()
-        nextJob = scope.launch {
-            val pick = try { fallbackNext(cur) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
-            // Still the same video (you didn't start another meanwhile)?
-            if (pick != null && _now.value?.video?.url == cur.video.url) {
-                showNotice("Up next: " + pick.title, 2500)
-                play(pick)
-            }
-        }
     }
 
     /**
