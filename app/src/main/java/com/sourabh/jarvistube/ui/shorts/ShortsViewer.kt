@@ -340,8 +340,9 @@ private fun ShortPage(
             }
         }
         // Actions at the top right, in this order: Quality, Comments, Save, Share (no captions in Shorts).
+        // Quality and Comments right of the back arrow; Save and Share at the top right.
         if (!compact && scrubTo == null) Row(
-            Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(end = 6.dp, top = 2.dp),
+            Modifier.align(Alignment.TopStart).statusBarsPadding().padding(start = 56.dp, top = 2.dp),
             verticalAlignment = Alignment.Top,
             horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp)
         ) {
@@ -360,6 +361,12 @@ private fun ShortPage(
                 current?.let { com.sourabh.jarvistube.ui.player.QualityMenu(it, qualityMenu) { qualityMenu = false } }
             }
             ReelAction(Icons.AutoMirrored.Rounded.Comment, "Comments", onComments)
+        }
+        if (!compact && scrubTo == null) Row(
+            Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(end = 6.dp, top = 2.dp),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp)
+        ) {
             val saveContext = LocalContext.current
             val saved = video.url in ShortSaves.urls
             ReelAction(
