@@ -1,5 +1,6 @@
 package com.sourabh.jarvistube.ui.shorts
 
+import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.ui.draw.alpha
 import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -339,10 +340,10 @@ private fun ShortPage(
             }
         }
         // Actions at the top right, in this order: Quality, Comments, Save, Share (no captions in Shorts).
-        if (!compact && scrubTo == null) Column(
-            Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(end = 8.dp, top = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp)
+        if (!compact && scrubTo == null) Row(
+            Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(end = 6.dp, top = 2.dp),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp)
         ) {
             // Quality: the resolutions this Short really offers (Auto picks from the network).
             var qualityMenu by remember { mutableStateOf(false) }
@@ -360,9 +361,26 @@ private fun ShortPage(
             }
             ReelAction(Icons.AutoMirrored.Rounded.Comment, "Comments", onComments)
             val saveContext = LocalContext.current
-            ReelAction(androidx.compose.material.icons.Icons.Rounded.BookmarkBorder, "Save") {
-                if (com.sourabh.jarvistube.data.Session.isSignedIn) com.sourabh.jarvistube.ui.you.SaveToPlaylist.open(video)
-                else android.widget.Toast.makeText(saveContext, "Sign in to save Shorts to your playlists", android.widget.Toast.LENGTH_SHORT).show()
+            val saved = video.url in ShortSaves.urls
+            ReelAction(
+                if (saved) androidx.compose.material.icons.Icons.Rounded.Bookmark else androidx.compose.material.icons.Icons.Rounded.BookmarkBorder,
+                if (saved) "Saved" else "Save"
+            ) {
+                val id = com.sourabh.jarvistube.data.videoIdOf(video.url)
+                fun toast(t: String) = android.widget.Toast.makeText(saveContext, t, android.widget.Toast.LENGTH_SHORT).show()
+                when {
+                    !com.sourabh.jarvistube.data.Session.isSignedIn -> toast("Sign in to save Shorts")
+                    saved -> com.sourabh.jarvistube.ui.you.SaveToPlaylist.open(video) // change playlists or remove
+                    id.length != 11 -> com.sourabh.jarvistube.ui.you.SaveToPlaylist.open(video)
+                    else -> {
+                        ShortSaves.urls += video.url // filled at once; undone if YouTube says no
+                        scope.launch {
+                            val ok = runCatching { com.sourabh.jarvistube.data.InnerTube.addToPlaylist("WL", id) }.isSuccess
+                            if (ok) toast("Saved to Watch later \u00B7 tap Saved to change")
+                            else { ShortSaves.urls -= video.url; toast("Couldn't save. Check your connection") }
+                        }
+                    }
+                }
             }
             val context = LocalContext.current
             ReelAction(Icons.Rounded.Share, "Share") {
@@ -465,6 +483,11 @@ private fun ShortSeekBar(ui: PlayerUi, onScrub: (Long?) -> Unit, modifier: Modif
     }
 }
 
+/** Shorts saved from the Save button this session (the icon shows filled). */
+private object ShortSaves {
+    val urls = androidx.compose.runtime.mutableStateListOf<String>()
+}
+
 /** Its own composable so position updates redraw only this line. */
 @Composable
 private fun ShortProgress(ui: PlayerUi, modifier: Modifier) {
@@ -479,7 +502,12 @@ private fun ReelAction(icon: androidx.compose.ui.graphics.vector.ImageVector, la
         Modifier.clip(CircleShape).clickable(onClick = onClick).padding(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Icon(icon, label, tint = Color.White, modifier = Modifier.size(30.dp))
-        Text(label, color = Color.White, style = MaterialTheme.typography.labelSmall)
+        Icon(icon, label, tint = Color.White, modifier = Modifier.size(28.dp))
+        Text(
+            label, color = Color.White, maxLines = 1,
+            style = MaterialTheme.typography.labelSmall.copy(
+                shadow = androidx.compose.ui.graphics.Shadow(Color.Black, androidx.compose.ui.geometry.Offset(0f, 1f), 6f)
+            )
+        )
     }
 }

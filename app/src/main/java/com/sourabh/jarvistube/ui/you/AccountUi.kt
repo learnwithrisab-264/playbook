@@ -145,7 +145,9 @@ object SaveToPlaylist {
 @Composable
 fun SaveToPlaylistHost() {
     val video = SaveToPlaylist.video ?: return
-    val videoId = LibraryViewModel.videoId(video.url) ?: return SaveToPlaylist.close()
+    // Watch links (?v=) and Shorts links (/shorts/ID) alike; a Shorts link used to close the sheet at once.
+    val videoId = (LibraryViewModel.videoId(video.url)
+        ?: com.sourabh.jarvistube.data.videoIdOf(video.url).takeIf { it.length == 11 }) ?: return SaveToPlaylist.close()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val choices = remember(videoId) { mutableStateListOf<PlaylistChoice>() }
