@@ -338,11 +338,9 @@ private fun ShortPage(
             )
             }
         }
-        // Captions (English / Hindi, one clean line) when turned on with CC.
-        if (current != null) com.sourabh.jarvistube.ui.player.CaptionOverlay(bottomInset = 150.dp, modifier = Modifier.matchParentSize())
-        // Reels-style actions on the right: comments, captions, share.
+        // Actions at the top right, in this order: Quality, Comments, Save, Share (no captions in Shorts).
         if (!compact && scrubTo == null) Column(
-            Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 8.dp, bottom = 150.dp),
+            Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(end = 8.dp, top = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp)
         ) {
@@ -365,14 +363,6 @@ private fun ShortPage(
             ReelAction(androidx.compose.material.icons.Icons.Rounded.BookmarkBorder, "Save") {
                 if (com.sourabh.jarvistube.data.Session.isSignedIn) com.sourabh.jarvistube.ui.you.SaveToPlaylist.open(video)
                 else android.widget.Toast.makeText(saveContext, "Sign in to save Shorts to your playlists", android.widget.Toast.LENGTH_SHORT).show()
-            }
-            val ccOn = current?.subtitleId != null
-            ReelAction(if (ccOn) Icons.Rounded.ClosedCaption else Icons.Rounded.ClosedCaptionOff, if (ccOn) "CC on" else "CC") {
-                current?.let { cur ->
-                    if (ccOn) controller.setSubtitle(null)
-                    else cur.subtitles.firstOrNull { it.id == "en" }?.let { controller.setSubtitle(it.id) }
-                        ?: cur.subtitles.firstOrNull()?.let { controller.setSubtitle(it.id) }
-                }
             }
             val context = LocalContext.current
             ReelAction(Icons.Rounded.Share, "Share") {
