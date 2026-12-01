@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#0e1116" />
+  <title>Visual Study</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/" aria-label="Visual Study home">
+      <span class="logo">◉</span> Visual Study
+    </a>
+    <form id="search" class="search" autocomplete="off">
+      <input id="q" name="q" type="search" placeholder="Type a topic or paste a JEE question…" autofocus />
+      <div class="length" role="radiogroup" aria-label="Video length">
+        <label><input type="radio" name="length" value="short" /> Quick</label>
+        <label><input type="radio" name="length" value="medium" checked /> Standard</label>
+        <label><input type="radio" name="length" value="deep" /> Deep</label>
+      </div>
+      <button type="submit">Show me</button>
+    </form>
+  </header>
+
+  <main>
+    <section id="home" class="home">
+      <h1>Don't read it. <em>See it.</em></h1>
+      <p>Type any doubt and get the best animated, visual explanation in seconds.</p>
+      <div class="chips" id="chips"></div>
+      <div id="recentWrap" class="recent" hidden>
+        <h2>Your recent doubts</h2>
+        <div class="chips" id="recent"></div>
+      </div>
+      <div id="savedWrap" class="recent" hidden>
+        <h2>Saved videos</h2>
+        <div class="saved" id="saved"></div>
+      </div>
+    </section>
+
+    <section id="watch" class="watch" hidden>
+      <div class="main-col">
+        <div class="concept" id="conceptBox" hidden></div>
+        <div class="tabs" id="tabs" hidden></div>
+        <div class="player" id="player"></div>
+        <div class="info">
+          <h2 id="vTitle"></h2>
+          <div class="meta" id="vMeta"></div>
+          <div class="badges" id="vBadges"></div>
+          <div class="actions">
+            <button id="next" class="primary">Not clear? Show another ↻</button>
+            <button id="save">☆ Save</button>
+            <a id="yt" target="_blank" rel="noopener">Open on YouTube ↗</a>
+          </div>
+        </div>
+      </div>
+      <aside class="side">
+        <h3><span id="listTitle">More visual explanations</span> <span id="timing"></span></h3>
+        <ol id="list"></ol>
+      </aside>
+    </section>
+
+    <div id="status" class="status" hidden></div>
+  </main>
+
+  <script src="/concepts.js"></script>
+  <script src="/engine.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

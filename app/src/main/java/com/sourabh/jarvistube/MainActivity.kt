@@ -79,6 +79,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.text.font.FontWeight
 import com.sourabh.jarvistube.ui.search.SearchOverlay
 import androidx.compose.material.icons.rounded.School
+import androidx.compose.material.icons.rounded.Lightbulb
+import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.School
@@ -118,6 +120,8 @@ private enum class Tab(
     Shorts("Shorts", Icons.Rounded.PlayCircle, Icons.Outlined.PlayCircle),
     /** Videos only from the channels you chose (My Channels). */
     Feed("My Feed", Icons.Rounded.Subscriptions, Icons.Outlined.Subscriptions),
+    /** Visual Study: your own app; type a doubt, get the best animated explanation. */
+    Visual("Visual Study", Icons.Rounded.Lightbulb, Icons.Outlined.Lightbulb),
     /** Spotify-style music: songs from YouTube Music, sound only. */
     Music("Music", Icons.Rounded.LibraryMusic, Icons.Outlined.LibraryMusic),
     You("You", Icons.Rounded.AccountCircle, Icons.Outlined.AccountCircle)
@@ -491,6 +495,7 @@ private fun AppRoot(vm: TubeViewModel, inPip: Boolean) {
                                         Tab.Shorts -> ShortsScreen(vm, shortsState, bottom, onProfile = { tab = Tab.You })
                                         Tab.You -> YouScreen(vm, lib, bottom, onSignIn = { showLogin = true })
                                         Tab.Music -> com.sourabh.jarvistube.ui.music.MusicScreen(bottom)
+                                        Tab.Visual -> com.sourabh.jarvistube.ui.visual.VisualStudyScreen(vm, bottom)
                                     }
                                 }
                             }
