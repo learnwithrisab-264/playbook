@@ -22,6 +22,14 @@ object VisualMode {
 
     private lateinit var p: SharedPreferences
 
+    /** The Visual Study tab in the bar outside the mode (off: hidden; the mode and the lock still show it). */
+    var tabShown by mutableStateOf(false); private set
+
+    fun showTab(value: Boolean) {
+        tabShown = value
+        p.edit().putBoolean("tabShown", value).apply()
+    }
+
     /** Mode on (switch in You). Always on while locked. */
     var on by mutableStateOf(false); private set
 
@@ -36,6 +44,7 @@ object VisualMode {
     fun init(context: Context) {
         p = context.getSharedPreferences("visual_mode", Context.MODE_PRIVATE)
         on = p.getBoolean("on", false)
+        tabShown = p.getBoolean("tabShown", false)
         lockEndAt = p.getLong("lockEndAt", 0L)
         lockFloor = p.getLong("lockFloor", 0L)
         lockFloorAt = SystemClock.elapsedRealtime()

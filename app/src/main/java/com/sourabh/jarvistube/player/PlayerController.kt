@@ -235,8 +235,12 @@ class PlayerController(val app: Context, http: OkHttpClient) {
                         resumedFrom = 0
                         player.seekTo(0)
                         player.play()
-                    } else {
-                        playNext()
+                    } else if (!playNext()) {
+                        // Nothing queued: on to the best related video, like YouTube's autoplay.
+                        // Not for Shorts (they loop) or songs (the Music tab has its own queue);
+                        // a study lock finds nothing allowed and just stops.
+                        val cur = _now.value
+                        if (cur != null && !musicMode && !cur.video.isShort) autoplayNext(cur)
                     }
                 }
             }
@@ -338,6 +342,19 @@ class PlayerController(val app: Context, http: OkHttpClient) {
             }
         }
         return false
+    }
+
+    /** After a video ends with an empty queue: the related pick, announced as "Up next". */
+    private fun autoplayNext(cur: NowPlaying) {
+        nextJob?.cancel()
+        nextJob = scope.launch {
+            val pick = try { fallbackNext(cur) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+            // Still the same video (you didn't start another meanwhile)?
+            if (pick != null && _now.value?.video?.url == cur.video.url) {
+                showNotice("Up next: " + pick.title, 2500)
+                play(pick)
+            }
+        }
     }
 
     /**
@@ -509,6 +526,8 @@ class PlayerController(val app: Context, http: OkHttpClient) {
         }
         queue.clear()
         enqueueAll(upNext.filter { it.url != song.url })
+        // Tapping the song that's already loaded starts it again, like Spotify (not mid-song).
+        if (_now.value?.video?.url == song.url) player.seekTo(0)
         play(song)
     }
 
@@ -577,7 +596,8 @@ class PlayerController(val app: Context, http: OkHttpClient) {
         // upright Short gets the same quality as any other video.
         _now.value = NowPlaying(video, quality = preferredQuality, autoQuality = auto)
         app.startService(Intent(app, PlaybackService::class.java))
-        job = scope.launch { resolve(video, if (video.isShort) 0L else savedPosition(video.url)) }
+        // Shorts and songs always start at the beginning; only videos resume where you left them.
+        job = scope.launch { resolve(video, if (video.isShort || musicMode) 0L else savedPosition(video.url)) }
         queue.firstOrNull()?.let { com.sourabh.jarvistube.data.Repo.prefetch(it.url) }
     }
 
@@ -620,7 +640,7 @@ class PlayerController(val app: Context, http: OkHttpClient) {
         app.startService(Intent(app, PlaybackService::class.java))
         val meta = MediaMetadata.Builder().setTitle(item.title).setArtist(item.channel)
             .setArtworkUri(item.thumb?.toUri()).build()
-        val start = savedPosition(item.url)
+        val start = if (musicMode) 0L else savedPosition(item.url)
         preparedUrl = item.url
         preparedAt = android.os.SystemClock.elapsedRealtime()
         resumedFrom = start

@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.horizontalScroll
@@ -377,7 +378,6 @@ internal fun Details(
         }
         item {
             // Same topic as this video (see Related), not YouTube's loose "people also watch" mix.
-            val related = com.sourabh.jarvistube.data.Related.of(info, now.video)
             val locked = Graph.study.active
             if (locked) {
                 Text(
@@ -426,9 +426,13 @@ internal fun Details(
                         }
                         Icon(Icons.Rounded.ExpandLess, "Hide related videos", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    related.forEach { v -> VideoCard(v, onClick = { vm.play(v) }) }
                 }
             }
+        }
+        // One lazy item per related video (drawn as you scroll, not all at once).
+        if (!Graph.study.active && vm.showRelated) {
+            val related = com.sourabh.jarvistube.data.Related.of(info, now.video)
+            items(related, key = { "rel:" + it.url }) { v -> VideoCard(v, onClick = { vm.play(v) }) }
         }
     }
 }

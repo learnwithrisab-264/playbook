@@ -64,11 +64,11 @@ internal fun relatedVideos(now: NowPlaying): List<VideoItem> =
 
 /**
  * "More videos" in fullscreen, as on YouTube: a strip over the bottom of the video with All (related
- * videos) and Watched (your history). The video keeps playing behind it.
+ * videos) and this channel's videos. The video keeps playing behind it.
  */
 @Composable
 internal fun MoreVideosPanel(now: NowPlaying, onPlay: (VideoItem) -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
-    /** 0 = All (related), 1 = From this channel, 2 = Watched. */
+    /** 0 = All (related), 1 = From this channel. */
     var tab by remember { mutableIntStateOf(0) }
     val channelUrl = now.info?.uploaderUrl?.takeIf { it.isNotBlank() } ?: now.video.channelUrl
     val channelName = now.info?.uploaderName ?: now.video.channel
@@ -80,9 +80,6 @@ internal fun MoreVideosPanel(now: NowPlaying, onPlay: (VideoItem) -> Unit, onClo
         }
     }
     val list = when (tab) {
-        2 -> WatchHistory.items.asSequence().map { it.video }
-            .filter { it.url != now.video.url && !it.isShort && !ContentFilter.hides(it) }
-            .take(50).toList()
         1 -> fromChannel.orEmpty()
         else -> com.sourabh.jarvistube.data.Related.of(now.info, now.video)
     }
@@ -104,13 +101,11 @@ internal fun MoreVideosPanel(now: NowPlaying, onPlay: (VideoItem) -> Unit, onClo
         Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StripChip("All", tab == 0) { tab = 0 }
             if (channelUrl != null) StripChip(channelName.ifBlank { "This channel" }, tab == 1) { tab = 1 }
-            StripChip("Watched", tab == 2) { tab = 2 }
         }
         Spacer(Modifier.height(10.dp))
         if (list.isEmpty()) {
             Text(
                 when {
-                    tab == 2 -> "Nothing watched yet."
                     tab == 1 && fromChannel == null -> "Loading this channel's videos…"
                     tab == 1 -> "No other videos from this channel."
                     now.info == null -> "Loading…"

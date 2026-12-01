@@ -102,9 +102,13 @@ class TubeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     var playerExpanded by mutableStateOf(false)
-    var showRelated by mutableStateOf(false)
-
     private val prefs = app.getSharedPreferences("tube", Context.MODE_PRIVATE)
+
+    /** Related videos under the player: hidden until you reveal them, then they stay shown. */
+    private val showRelatedState = mutableStateOf(prefs.getBoolean("showRelated", false))
+    var showRelated: Boolean
+        get() = showRelatedState.value
+        set(value) { showRelatedState.value = value; prefs.edit().putBoolean("showRelated", value).apply() }
 
     /** Each account has its own recent searches. */
     private var recentsKey = "recents"

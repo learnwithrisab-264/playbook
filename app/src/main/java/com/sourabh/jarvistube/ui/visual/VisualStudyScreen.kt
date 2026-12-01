@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,6 +61,7 @@ fun VisualStudyScreen(vm: TubeViewModel, bottomPadding: Dp) {
         val image = runCatching { com.google.mlkit.vision.common.InputImage.fromFilePath(context, uri) }.getOrElse {
             web.evaluateJavascript("pbPhotoStatus('Couldn\\'t open that photo.', true)", null); return
         }
+        VisualStudyWeb.initTextReader(context)
         com.google.mlkit.vision.text.TextRecognition.getClient(com.google.mlkit.vision.text.latin.TextRecognizerOptions.DEFAULT_OPTIONS)
             .process(image)
             .addOnSuccessListener { r -> web.evaluateJavascript("pbPhotoText(${org.json.JSONObject.quote(r.text)})", null) }
@@ -105,14 +107,18 @@ fun VisualStudyScreen(vm: TubeViewModel, bottomPadding: Dp) {
     }
     // Videos Visual Study started: start at the chapter about your topic, show the chapters,
     // and tell it when you have watched most of one (its channel then ranks higher for you).
+    // Only runs while a video Visual Study started is the one playing; otherwise it just waits.
     LaunchedEffect(web) {
         var handled: String? = null
         var finished: String? = null
-        while (true) {
+        Graph.player.now.collectLatest { cur ->
+          val w0 = cur?.video?.url?.let { VisualStudyWeb.watches[it] } ?: return@collectLatest
+          while (true) {
             kotlinx.coroutines.delay(500)
-            val np = Graph.player.now.value ?: continue
+            val np = Graph.player.now.value ?: break
             val url = np.video.url
-            val w = VisualStudyWeb.watches[url] ?: continue
+            val w = VisualStudyWeb.watches[url] ?: break
+            if (w !== w0) break
             val p = Graph.player.player
             if (handled != url && p.duration > 0 && p.playbackState == androidx.media3.common.Player.STATE_READY) {
                 handled = url
@@ -138,8 +144,11 @@ fun VisualStudyScreen(vm: TubeViewModel, bottomPadding: Dp) {
                 finished = url
                 web.evaluateJavascript("pbFinished(${org.json.JSONObject.quote(w.channel)})", null)
             }
+          }
         }
     }
+    // Leaving the tab pauses the page (no work in the background); coming back resumes it.
+    LaunchedEffect(active) { if (active) web.onResume() else web.onPause() }
     androidx.compose.foundation.layout.Column(
         Modifier.fillMaxSize().background(Color(0xFF0E1116)).statusBarsPadding().padding(bottom = bottomPadding)
     ) {
@@ -168,6 +177,14 @@ object VisualStudySim {
 }
 
 private object VisualStudyWeb {
+    private var textReaderReady = false
+    /** The text reader starts on first use (its auto-start at app launch is switched off in the manifest). */
+    fun initTextReader(context: Context) {
+        if (textReaderReady) return
+        runCatching { com.google.mlkit.common.MlKit.initialize(context.applicationContext) }
+        textReaderReady = true
+    }
+
     /** A video Visual Study asked to play: what it was for. */
     class Watch(val id: String, val topic: String, val channel: String)
     val watches = java.util.concurrent.ConcurrentHashMap<String, Watch>()

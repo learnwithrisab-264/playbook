@@ -57,6 +57,19 @@ fun VisualStudyCard() {
                 }
                 Switch(checked = VisualMode.on, onCheckedChange = { VisualMode.switch(it) }, enabled = !VisualMode.locked)
             }
+            Spacer(Modifier.size(8.dp))
+            // The tab itself: hidden from the bar unless you want it there.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Spacer(Modifier.width(38.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Show Visual Study tab", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        "In the bottom bar all the time (Visual Study mode always shows it)",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(checked = VisualMode.tabShown, onCheckedChange = { VisualMode.showTab(it) })
+            }
             Spacer(Modifier.size(12.dp))
             FilledTonalButton(onClick = { askLock = true }, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Rounded.Lock, null, modifier = Modifier.size(18.dp))
