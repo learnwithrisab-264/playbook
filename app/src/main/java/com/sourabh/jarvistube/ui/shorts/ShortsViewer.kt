@@ -360,6 +360,7 @@ private fun ShortPage(
                 }
                 current?.let { com.sourabh.jarvistube.ui.player.QualityMenu(it, qualityMenu) { qualityMenu = false } }
             }
+            ReelAction(Icons.AutoMirrored.Rounded.Comment, "Comments", onComments)
             val saveContext = LocalContext.current
             ReelAction(androidx.compose.material.icons.Icons.Rounded.BookmarkBorder, "Save") {
                 if (com.sourabh.jarvistube.data.Session.isSignedIn) com.sourabh.jarvistube.ui.you.SaveToPlaylist.open(video)
