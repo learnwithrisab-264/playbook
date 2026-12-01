@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,6 +31,7 @@ import com.sourabh.jarvistube.Graph
 import com.sourabh.jarvistube.TubeViewModel
 import com.sourabh.jarvistube.data.VideoItem
 import com.sourabh.jarvistube.ui.common.LocalTabActive
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import java.io.ByteArrayInputStream
 
@@ -51,13 +53,128 @@ fun VisualStudyScreen(vm: TubeViewModel, bottomPadding: Dp) {
     BackHandler(enabled = active && inWatch && !vm.playerExpanded && vm.pages.isEmpty() && !vm.searchOpen) {
         web.evaluateJavascript("pbBack()", null)
     }
+    // Videos Visual Study started: start at the chapter about your topic, show the chapters,
+    // and tell it when you have watched most of one (its channel then ranks higher for you).
+    LaunchedEffect(web) {
+        var handled: String? = null
+        var finished: String? = null
+        while (true) {
+            kotlinx.coroutines.delay(500)
+            val np = Graph.player.now.value ?: continue
+            val url = np.video.url
+            val w = VisualStudyWeb.watches[url] ?: continue
+            val p = Graph.player.player
+            if (handled != url && p.duration > 0 && p.playbackState == androidx.media3.common.Player.STATE_READY) {
+                handled = url
+                // Chapters straight from YouTube (the stream data used for playback doesn't carry them).
+                val segs = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching { VisualStudyWeb.chapters(w.id) }.getOrNull().orEmpty()
+                }
+                if (segs.size >= 2 && Graph.player.now.value?.video?.url == url) {
+                    // Jump only when the video is broader than your topic and one chapter is about it.
+                    val title = np.video.title.ifBlank { np.info?.name.orEmpty() }
+                    val jump = if (VisualStudyWeb.coversTopic(title, w.topic)) -1
+                        else VisualStudyWeb.bestChapter(segs.map { it.second }, segs.map { it.first }, w.topic)
+                    if (jump >= 0 && p.currentPosition < 5_000) {
+                        p.seekTo(segs[jump].first * 1000L)
+                        android.widget.Toast.makeText(context, "Jumped to: " + segs[jump].second, android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                    val list = org.json.JSONArray()
+                    segs.forEach { list.put(org.json.JSONObject().put("t", it.first).put("title", it.second)) }
+                    web.evaluateJavascript("pbChapters(${org.json.JSONObject.quote(w.id)}, $list, $jump)", null)
+                }
+            }
+            if (finished != url && p.duration > 0 && p.currentPosition > p.duration * 0.7) {
+                finished = url
+                web.evaluateJavascript("pbFinished(${org.json.JSONObject.quote(w.channel)})", null)
+            }
+        }
+    }
     AndroidView(
         factory = { web },
         modifier = Modifier.fillMaxSize().background(Color(0xFF0E1116)).statusBarsPadding().padding(bottom = bottomPadding)
     )
 }
 
+/** A Visual Study simulation is on screen (the floating video hides meanwhile). */
+object VisualStudySim {
+    var open by mutableStateOf(false)
+}
+
 private object VisualStudyWeb {
+    /** A video Visual Study asked to play: what it was for. */
+    class Watch(val id: String, val topic: String, val channel: String)
+    val watches = java.util.concurrent.ConcurrentHashMap<String, Watch>()
+
+    private val STOP = setOf(
+        "the", "and", "for", "with", "how", "what", "why", "does", "work", "works", "explained", "part",
+        "introduction", "intro", "concept", "jee", "basics", "about", "into", "from", "your", "this", "that"
+    )
+
+    private fun words(t: String) = t.lowercase().split(Regex("[^a-z0-9]+")).filter { it.length >= 3 && it !in STOP }
+
+    /** The video's own title already names every word of the topic: the whole video is about it. */
+    fun coversTopic(title: String, topic: String): Boolean {
+        val w = words(topic)
+        val tw = words(title)
+        return w.isNotEmpty() && w.all { x -> tw.any { it.startsWith(x.take(5)) } }
+    }
+
+    /** A video's chapters as (start seconds, title), from YouTube's web "next" response. */
+    fun chapters(id: String): List<Pair<Int, String>> {
+        val body = org.json.JSONObject()
+            .put("videoId", id)
+            .put("context", org.json.JSONObject().put("client", org.json.JSONObject()
+                .put("clientName", "WEB")
+                .put("clientVersion", org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper.getClientVersion())
+                .put("hl", "en")))
+        val req = Request.Builder()
+            .url("https://www.youtube.com/youtubei/v1/next?prettyPrint=false")
+            .header("User-Agent", UA)
+            .post(okhttp3.RequestBody.create("application/json".toMediaType(), body.toString()))
+            .build()
+        val json = Graph.http.newCall(req).execute().use { res ->
+            if (!res.isSuccessful) return emptyList()
+            org.json.JSONObject(res.body!!.string())
+        }
+        val out = ArrayList<Pair<Int, String>>()
+        fun walk(n: Any?) {
+            when (n) {
+                is org.json.JSONObject -> {
+                    val c = n.optJSONObject("chapterRenderer")
+                    if (c != null) {
+                        val title = c.optJSONObject("title")?.optString("simpleText").orEmpty()
+                        val ms = c.optLong("timeRangeStartMillis", -1)
+                        if (title.isNotBlank() && ms >= 0) out += (ms / 1000).toInt() to title
+                    } else for (k in n.keys()) walk(n.opt(k))
+                }
+                is org.json.JSONArray -> for (i in 0 until n.length()) walk(n.opt(i))
+            }
+        }
+        walk(json)
+        // The same list can appear twice in the response (panel + player bar).
+        return out.distinctBy { it.first }.sortedBy { it.first }
+    }
+
+    /**
+     * The chapter whose title is most about [topic] (words in common, word starts count),
+     * or -1. The first chapter never counts (that would be no jump at all).
+     */
+    fun bestChapter(titles: List<String>, starts: List<Int>, topic: String): Int {
+        val words = topic.lowercase().split(Regex("[^a-z0-9]+")).filter { it.length >= 3 && it !in STOP }
+        if (words.isEmpty()) return -1
+        var best = -1
+        var bestScore = 0
+        titles.forEachIndexed { i, t ->
+            if (i == 0 || starts[i] <= 0) return@forEachIndexed
+            val tw = t.lowercase().split(Regex("[^a-z0-9]+")).filter { it.length >= 3 }
+            if (tw.any { it == "intro" || it == "introduction" || it == "outro" || it == "sponsor" }) return@forEachIndexed
+            val score = words.count { w -> tw.any { it.startsWith(w.take(5)) || w.startsWith(it.take(5)) } }
+            if (score > bestScore) { best = i; bestScore = score }
+        }
+        return best
+    }
+
     const val HOST = "appassets.androidplatform.net"
     const val UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"
 
@@ -73,8 +190,9 @@ private object VisualStudyWeb {
             settings.allowContentAccess = false
             addJavascriptInterface(object {
                 @JavascriptInterface
-                fun play(id: String, title: String, channel: String, thumb: String, seconds: Double, views: Double) {
+                fun play(id: String, title: String, channel: String, thumb: String, seconds: Double, views: Double, topic: String) {
                     if (!Regex("[\\w-]{11}").matches(id)) return
+                    watches["https://www.youtube.com/watch?v=$id"] = Watch(id, topic, channel)
                     val v = VideoItem(
                         url = "https://www.youtube.com/watch?v=$id",
                         title = title, channel = channel,
@@ -83,6 +201,24 @@ private object VisualStudyWeb {
                         uploaded = null, isLive = false
                     )
                     main.post { onPlay(v) }
+                }
+
+                /** A chapter tapped in Visual Study: jump there if that video is playing. */
+                @JavascriptInterface
+                fun seek(id: String, ms: Double) {
+                    main.post {
+                        val now = Graph.player.now.value ?: return@post
+                        if (now.video.url.contains(id)) Graph.player.player.seekTo(ms.toLong())
+                    }
+                }
+
+                /** A simulation opened (the video pauses) or closed. */
+                @JavascriptInterface
+                fun simOpen(on: Boolean) {
+                    main.post {
+                        VisualStudySim.open = on
+                        if (on) Graph.player.player.pause()
+                    }
                 }
 
                 @JavascriptInterface

@@ -41,6 +41,7 @@
     <section id="watch" class="watch" hidden>
       <div class="main-col">
         <div class="concept" id="conceptBox" hidden></div>
+        <div class="learn" id="learnBox" hidden></div>
         <div class="tabs" id="tabs" hidden></div>
         <div class="player" id="player"></div>
         <div class="info">
@@ -52,6 +53,7 @@
             <button id="save">☆ Save</button>
             <a id="yt" target="_blank" rel="noopener">Open on YouTube ↗</a>
           </div>
+          <div class="chapters" id="chapters" hidden></div>
         </div>
       </div>
       <aside class="side">
@@ -61,10 +63,15 @@
     </section>
 
     <div id="status" class="status" hidden></div>
+    <div id="simLayer" class="sim-layer" hidden>
+      <div class="sim-bar"><span id="simTitle"></span><button type="button" id="simClose">✕ Close</button></div>
+      <iframe id="simFrame" title="Simulation" allow="fullscreen"></iframe>
+    </div>
   </main>
 
   <script src="/concepts.js"></script>
   <script src="/engine.js"></script>
+  <script src="/learn.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

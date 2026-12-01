@@ -74,6 +74,7 @@ async function search(q) {
     const t0 = performance.now();
     const res = await window.VisualEngine.find(q, length);
     if (!res.groups.length) throw new Error("No videos found — try rephrasing your doubt.");
+    if (window.Learn) res.groups.forEach((g) => { g.results = window.Learn.personalise(g.results); });
     state = { query: q, groups: res.groups, concept: res.concept, subject: res.subject, g: 0, results: res.groups[0].results, index: 0 };
     $("#timing").textContent = `· found in ${((performance.now() - t0) / 1000).toFixed(1)}s`;
     store.set("recent", [q, ...store.get("recent", []).filter((r) => r.toLowerCase() !== q.toLowerCase())].slice(0, 10));
@@ -88,6 +89,7 @@ function showWatch() {
   $("#home").hidden = true; $("#watch").hidden = false; setStatus("");
   inWatch(true);
   renderConcept();
+  renderLearn();
   renderTabs();
   play(state.index);
 }
@@ -99,6 +101,46 @@ function renderConcept() {
   box.hidden = !c;
   if (c) box.innerHTML = `<div class="k">${esc(c.subject || "")} · concept behind this question</div><div class="n">${esc(c.name)}</div><div class="h">${esc(c.hint)}</div>`;
 }
+
+// "What you need first" and "Try it yourself" for this concept.
+function renderLearn() {
+  const box = $("#learnBox");
+  if (!window.Learn) { box.hidden = true; return; }
+  const topic = state.query, concept = state.concept;
+  const needs = window.Learn.prereqsFor(topic, concept);
+  const sim = window.Learn.simFor(topic, concept);
+  box.hidden = !needs.length && !sim;
+  box.replaceChildren();
+  if (needs.length) {
+    const row = document.createElement("div");
+    row.className = "needs";
+    row.innerHTML = `<span class="k">What you need first</span>`;
+    needs.forEach((n) => row.appendChild(chip(n + " →", () => search(n))));
+    box.appendChild(row);
+  }
+  if (sim) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "sim-card";
+    b.innerHTML = `<span class="ico">🧪</span><span><strong>Try it yourself</strong><br><span class="s">${esc(sim.title)} · interactive simulation</span></span><span class="go">Open</span>`;
+    b.onclick = () => openSim(sim);
+    box.appendChild(b);
+  }
+}
+
+function openSim(sim) {
+  $("#simTitle").textContent = sim.title;
+  $("#simFrame").src = sim.url;
+  $("#simLayer").hidden = false;
+  try { window.PlayBook?.simOpen(true); } catch {}
+}
+function closeSim() {
+  if ($("#simLayer").hidden) return false;
+  $("#simLayer").hidden = true;
+  $("#simFrame").src = "about:blank";
+  try { window.PlayBook?.simOpen(false); } catch {}
+  return true;
+}
+$("#simClose").onclick = closeSim;
 
 function renderTabs() {
   const groups = state.groups || [];
@@ -142,11 +184,38 @@ function play(i) {
 }
 
 function sendToPlayBook(v) {
-  try { window.PlayBook.play(v.id, v.title || "", v.channel || "", v.thumb || "", v.seconds || 0, v.views || 0); } catch {}
+  $("#chapters").hidden = true;
+  const topic = state.concept?.name || state.query || "";
+  try { window.PlayBook.play(v.id, v.title || "", v.channel || "", v.thumb || "", v.seconds || 0, v.views || 0, topic); } catch {}
 }
+
+// Called by PlayBook once the video's chapters are known. `jumped` is the chapter it started at (or -1).
+function pbChapters(id, list, jumped) {
+  const v = state.results?.[state.index];
+  if (!v || v.id !== id || !list.length) return;
+  const box = $("#chapters");
+  box.hidden = false;
+  box.replaceChildren();
+  const head = document.createElement("div");
+  head.className = "k";
+  head.textContent = jumped >= 0 ? `Started at the part about your topic: “${list[jumped].title}”` : "Chapters";
+  box.appendChild(head);
+  list.forEach((c, i) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "chapter" + (i === jumped ? " active" : "");
+    b.innerHTML = `<span class="t">${fmtTime(c.t) || "0:00"}</span> ${esc(c.title)}`;
+    b.onclick = () => { try { window.PlayBook.seek(id, c.t * 1000); } catch {} };
+    box.appendChild(b);
+  });
+}
+
+// Called by PlayBook when you have watched most of a video: its channel counts as one you finish.
+function pbFinished(channel) { window.Learn?.finished(channel); }
 
 // PlayBook's Back button: from a result back to the start page.
 function pbBack() {
+  if (closeSim()) return true;
   if ($("#home").hidden) {
     $("#watch").hidden = true; setStatus(""); $("#home").hidden = false;
     $("#q").value = ""; history.replaceState(null, "", "/index.html");
@@ -182,7 +251,10 @@ $("#save").onclick = () => {
   store.set("saved", saved);
   updateSaveBtn();
 };
-$("#next").onclick = () => play((state.index + 1) % state.results.length);
+$("#next").onclick = () => {
+  window.Learn?.skipped(state.results[state.index]?.channel);
+  play((state.index + 1) % state.results.length);
+};
 $("#search").onsubmit = (e) => { e.preventDefault(); search($("#q").value); };
 document.querySelectorAll("input[name=length]").forEach((r) => r.onchange = () => { if (state.query) search(state.query); });
 document.addEventListener("keydown", (e) => {

@@ -112,3 +112,25 @@ main { max-width: 1400px; margin: 0 auto; padding: 24px; }
 .pb-play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
   padding: 10px 22px; border-radius: 999px; font-weight: 700; color: #fff;
   background: linear-gradient(90deg, var(--accent), #5b8cff); }
+
+/* What you need first + Try it yourself */
+.learn { display: flex; flex-direction: column; gap: 10px; margin: 0 0 12px; }
+.learn .needs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.learn .k, .chapters .k { width: 100%; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.sim-card { display: flex; gap: 12px; align-items: center; width: 100%; text-align: left; padding: 12px 14px;
+  border-radius: var(--radius); border: 1px solid var(--border); background: var(--panel); cursor: pointer; }
+.sim-card .ico { font-size: 26px; }
+.sim-card .s { color: var(--muted); font-size: 13px; }
+.sim-card .go { margin-left: auto; padding: 7px 14px; border-radius: 999px; font-weight: 600; color: #fff;
+  background: linear-gradient(90deg, var(--accent-2), var(--accent)); }
+.sim-layer { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; background: var(--bg); }
+.sim-layer[hidden] { display: none; }
+.sim-bar { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border-bottom: 1px solid var(--border); font-weight: 600; }
+.sim-bar button { padding: 8px 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--panel); cursor: pointer; }
+.sim-layer iframe { flex: 1; width: 100%; border: 0; background: #fff; }
+/* Chapters of the playing video */
+.chapters { display: flex; flex-direction: column; gap: 4px; margin-top: 14px; }
+.chapters[hidden] { display: none; }
+.chapter { text-align: left; padding: 8px 10px; border-radius: 10px; border: 0; background: transparent; cursor: pointer; }
+.chapter .t { color: var(--accent-2); font-variant-numeric: tabular-nums; margin-right: 6px; }
+.chapter.active { background: var(--panel-2); }

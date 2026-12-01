@@ -434,7 +434,9 @@ private fun AppRoot(vm: TubeViewModel, inPip: Boolean) {
     // lock, where the locked video stays full-screen.
     val collapsed = now != null && !expanded && !inPip && !study.lockActive && vm.shortsViewer == null
     val music = controller.musicMode
-    val showFloating = collapsed && !controller.audioOnly && !music
+    val showFloating = collapsed && !controller.audioOnly && !music &&
+        // A Visual Study simulation is open: it gets the whole screen (the video waits, paused).
+        !(com.sourabh.jarvistube.ui.visual.VisualStudySim.open && shownTab == Tab.Visual)
     val showMini = collapsed && controller.audioOnly && !music
     val showMusicBar = collapsed && music && !com.sourabh.jarvistube.ui.music.MusicUi.playerOpen
     val barHeight = if (study.active) 0.dp else BAR_HEIGHT + 0.5.dp
