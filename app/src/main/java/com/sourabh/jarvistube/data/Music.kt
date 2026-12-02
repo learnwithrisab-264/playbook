@@ -26,7 +26,6 @@ data class Mood(val title: String, val query: String, val color: Long)
  */
 object Music {
     val moods = listOf(
-        Mood("Trending", "trending songs india 2026", 0xFFE13300),
         Mood("Bollywood", "latest bollywood hit songs", 0xFF8D67AB),
         Mood("Punjabi", "top punjabi songs", 0xFF1E3264),
         Mood("English pop", "top english pop songs", 0xFF148A08),

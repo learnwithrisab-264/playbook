@@ -344,6 +344,8 @@ object MusicForYou {
                 val title = runs(
                     shelf.optJSONObject("header")?.optJSONObject("musicCarouselShelfBasicHeaderRenderer")?.optJSONObject("title")
                 ).ifEmpty { return@forEach }
+                // No trending sections in the Music tab, ever.
+                if (title.contains("trending", ignoreCase = true)) return@forEach
                 val cards = ArrayList<MusicCard>()
                 val items = shelf.optJSONArray("contents") ?: return@forEach
                 for (i in 0 until items.length()) {
