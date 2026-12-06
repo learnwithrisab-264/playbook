@@ -123,6 +123,8 @@ object AppSettings {
 
     fun init(context: Context) {
         prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+        appContext = context.applicationContext
+        dataSaver = prefs.getString("dataSaver", "auto") ?: "auto"
         region = prefs.getString("region", "IN") ?: "IN"
         defaultQuality = prefs.getInt("quality", 0)
         showRecommended = prefs.getBoolean("showRecommended", true)
@@ -171,6 +173,21 @@ object AppSettings {
         NewPipe.setupLocalization(localization(), contentCountry())
         Repo.clearCache() // cached stream info was resolved for the old region
     }
+
+    /** Low data mode: "auto" (on mobile data), "on" or "off". */
+    var dataSaver by mutableStateOf("auto"); private set
+    fun updateDataSaver(mode: String) {
+        dataSaver = mode
+        prefs.edit().putString("dataSaver", mode).apply()
+    }
+    private var appContext: android.content.Context? = null
+    /** Low data mode in effect now: always "on", or "auto" while on a metered (mobile) connection. */
+    val lowData: Boolean
+        get() = when (dataSaver) {
+            "on" -> true
+            "off" -> false
+            else -> appContext?.getSystemService(android.net.ConnectivityManager::class.java)?.isActiveNetworkMetered == true
+        }
 
     fun updateDefaultQuality(height: Int) {
         defaultQuality = height

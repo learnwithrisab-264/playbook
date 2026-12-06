@@ -298,6 +298,18 @@ fun SettingsScreen(
                     Icons.Rounded.HighQuality, "Default quality", AppSettings.qualityLabel(AppSettings.defaultQuality),
                     onClick = { qualityDialog = true }
                 )
+                // Low data mode: Auto (on mobile data) → On → Off, one tap each.
+                SettingRow(
+                    Icons.Rounded.Tune, "Low data mode",
+                    when (AppSettings.dataSaver) {
+                        "on" -> "On: 360p, small pictures, nothing downloaded ahead"
+                        "off" -> "Off"
+                        else -> "Auto: on while you use mobile data" + if (AppSettings.lowData) " (on now)" else ""
+                    },
+                    onClick = {
+                        AppSettings.updateDataSaver(when (AppSettings.dataSaver) { "auto" -> "on"; "on" -> "off"; else -> "auto" })
+                    }
+                )
                 SettingRow(
                     Icons.Rounded.Speed, "Speeds in the speed menu",
                     AppSettings.speeds.joinToString(", ") { AppSettings.speedText(it) },

@@ -161,15 +161,21 @@ object MusicForYou {
     private fun mainArtist(v: VideoItem) = v.channel.split(",", "&", " x ", " feat", " ft.").first().trim()
 
     /** Mixes from what you played here: your top artists, On repeat, and a radio of your latest song. */
-    fun localMixes(): List<LocalMix> {
+    fun localMixes(seed: Long = System.currentTimeMillis()): List<LocalMix> {
         if (plays.isEmpty()) return emptyList()
+        // A new seed every time the tab opens: other artists, another song to start from, new order.
+        val rnd = kotlin.random.Random(seed)
         val songs = plays.values.toList().asReversed() // most recent first
+        val played = plays.keys.toSet()
+        /** Songs you haven't played come first, shuffled for this visit. */
+        fun fresh(l: List<VideoItem>) = l.distinctBy { it.url }.partition { it.url !in played }.let { (new, old) -> new.shuffled(rnd) + old.shuffled(rnd) }
         val out = ArrayList<LocalMix>()
         // Artists by how often you play them (recent breaks ties).
         val byArtist = songs.groupBy { mainArtist(it.second) }.filterKeys { it.isNotBlank() }
             .mapValues { (_, list) -> list.sumOf { it.first } }
             .entries.sortedByDescending { it.value }.map { it.key }
-        byArtist.take(3).forEachIndexed { i, artist ->
+        // Three of your top six artists, a different three most visits.
+        byArtist.take(6).shuffled(rnd).take(3).forEachIndexed { i, artist ->
             val top = songs.filter { mainArtist(it.second) == artist }.maxByOrNull { it.first }!!.second
             val others = byArtist.filter { it != artist }.take(2)
             out += LocalMix(
@@ -180,15 +186,22 @@ object MusicForYou {
                 // The artist's radio (songs like theirs) mixed with more of their own songs.
                 val radio = runCatching { radio(top) }.getOrDefault(emptyList())
                 val own = runCatching { Music.songs("$artist songs") }.getOrDefault(emptyList())
-                interleave(radio, own).distinctBy { it.url }.take(50)
+                fresh(interleave(radio, own)).take(50)
             }
         }
         val repeat = songs.filter { it.first >= 2 }.sortedByDescending { it.first }.map { it.second }
         if (repeat.size >= 3) out += LocalMix("On repeat", "Songs you play again and again", repeat.first().thumb) { repeat }
-        songs.firstOrNull()?.second?.let { last ->
+        // "Because you listened to …": one of your last 15 songs, a different one each visit.
+        songs.take(15).randomOrNull(rnd)?.second?.let { last ->
             out += LocalMix("Because you listened to ${last.title.substringBefore(" (")}", "Songs like it", last.thumb) {
-                radio(last)
+                fresh(radio(last))
             }
+        }
+        // Fresh finds: radios of two of your songs, only songs you have never played here.
+        val seeds = songs.take(30).shuffled(rnd).take(2).map { it.second }
+        if (seeds.isNotEmpty()) out += LocalMix("Fresh finds", "New songs picked for you today", seeds.first().thumb) {
+            val all = seeds.flatMap { s -> runCatching { radio(s) }.getOrDefault(emptyList()) }
+            all.distinctBy { it.url }.filter { it.url !in played }.shuffled(rnd).take(40)
         }
         return out
     }

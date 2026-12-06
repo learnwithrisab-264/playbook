@@ -577,6 +577,8 @@ class PlayerController(val app: Context, http: OkHttpClient) {
         val default = com.sourabh.jarvistube.AppSettings.defaultQuality
         val auto = default <= 0
         preferredQuality = if (auto) autoHeight() else default
+        // Low data mode: videos start at 360p at most (HQ can still raise it for this video).
+        if (com.sourabh.jarvistube.AppSettings.lowData) preferredQuality = minOf(preferredQuality, 360)
         // Shorts follow your quality too: qualityOf() reads "360p" as the short side, so an
         // upright Short gets the same quality as any other video.
         _now.value = NowPlaying(video, quality = preferredQuality, autoQuality = auto)
@@ -592,6 +594,8 @@ class PlayerController(val app: Context, http: OkHttpClient) {
      * playback uses), so a swipe plays at once instead of showing a spinner.
      */
     fun preloadShort(video: VideoItem, info: StreamInfo) {
+        // Low data mode: nothing is downloaded ahead of time.
+        if (com.sourabh.jarvistube.AppSettings.lowData) return
         val default = com.sourabh.jarvistube.AppSettings.defaultQuality
         val quality = if (default <= 0) autoHeight() else default
         val v = pickVideo(info, quality)

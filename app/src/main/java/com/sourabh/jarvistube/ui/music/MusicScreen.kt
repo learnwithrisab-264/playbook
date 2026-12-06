@@ -132,7 +132,7 @@ fun MusicScreen(bottomPadding: Dp) {
             MusicForYou.loadShelves(force = true)
         }
     }
-    val mixes = remember(Music.recent.firstOrNull()?.url, Music.recent.size, openedAt) { MusicForYou.localMixes() }
+    val mixes = remember(Music.recent.firstOrNull()?.url, Music.recent.size, openedAt) { MusicForYou.localMixes(openedAt) }
 
     fun play(song: VideoItem, all: List<VideoItem>, source: String) = playSong(context, song, all, source)
 
