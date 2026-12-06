@@ -120,6 +120,8 @@ fun ShortsViewerScreen(vm: TubeViewModel, viewer: ShortsViewer, ui: PlayerUi) {
     LaunchedEffect(pager.settledPage, items.size) {
         val page = pager.settledPage
         items.getOrNull(page)?.let(vm::playShort)
+        // The next Shorts follow this one (Shorts like it, right after it).
+        items.getOrNull(page)?.let(vm::shortsFollow)
         // Ready the next ones so a swipe starts quickly, and fetch more near the end.
         // The next three: details and the first moments of video, so swiping never waits.
         items.getOrNull(page + 1)?.let { Repo.prefetchShort(it.url, it) }

@@ -90,7 +90,9 @@ fun ShortsGrid(
     onMore: () -> Unit,
     emptyBody: String,
     modifier: Modifier = Modifier,
-    header: (@Composable () -> Unit)? = null
+    header: (@Composable () -> Unit)? = null,
+    /** Only this many in the grid, with no loading of more (the Shorts tab: 6; endless in the viewer). */
+    limit: Int = Int.MAX_VALUE
 ) {
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
@@ -114,7 +116,7 @@ fun ShortsGrid(
                 EmptyState(Icons.Rounded.PlayCircle, "No Shorts here", emptyBody)
             }
             else -> {
-                items(feed.items, key = { it.url }) { v -> ShortCard(v, onClick = { onPlay(v) }) }
+                items(feed.items.take(limit), key = { it.url }) { v -> ShortCard(v, onClick = { onPlay(v) }) }
                 if (feed.loadingMore) item(span = { GridItemSpan(maxLineSpan) }) {
                     Box(Modifier.fillMaxWidth().height(72.dp), contentAlignment = Alignment.Center) {
                         com.sourabh.jarvistube.ui.theme.ChakraSpinner(30.dp)
@@ -130,7 +132,7 @@ fun ShortsGrid(
             total > 0 && last >= total - 6
         }
     }
-    LaunchedEffect(nearEnd, feed.items.size) { if (nearEnd) onMore() }
+    LaunchedEffect(nearEnd, feed.items.size) { if (nearEnd && limit == Int.MAX_VALUE) onMore() }
 }
 
 /** Milliseconds left on the Block Shorts timer, updated every second; 0 when not blocked. */
@@ -238,7 +240,10 @@ fun ShortsScreen(vm: TubeViewModel, state: LazyGridState, bottomPadding: Dp, onP
                 onRetry = vm::loadShorts, onMore = vm::loadMoreShorts,
                 onPlay = { v -> vm.openShorts({ vm.shorts.items }, v, vm::loadMoreShorts) },
                 emptyBody = "With the entertainment filter on, only learning Shorts show here. Pull down to refresh.",
-                modifier = Modifier.fillMaxSize().padding(top = 4.dp)
+                modifier = Modifier.fillMaxSize().padding(top = 4.dp),
+                // Your channels on top; then six picks. Pull down for six new ones; the viewer never ends.
+                header = { ShortsChannelsBar(onChanged = vm::loadShorts) },
+                limit = 6
             )
         }
     }

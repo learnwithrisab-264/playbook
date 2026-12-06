@@ -507,6 +507,29 @@ class TubeViewModel(app: Application) : AndroidViewModel(app) {
         shortsViewer = ShortsViewer(items, items().indexOfFirst { it.url == video.url }.coerceAtLeast(0), onMore)
     }
 
+    /**
+     * Watching a Short: the next ones become Shorts like it (same subject, most watched first),
+     * put right after it, so the feed follows what you are watching.
+     */
+    private var relatedJob: kotlinx.coroutines.Job? = null
+    private val relatedDone = HashSet<String>()
+    fun shortsFollow(current: VideoItem) {
+        if (!relatedDone.add(current.url)) return
+        relatedJob?.cancel()
+        relatedJob = viewModelScope.launch {
+            kotlinx.coroutines.delay(2500) // only for a Short you actually watch, not one you swipe past
+            val chosen = com.sourabh.jarvistube.data.ShortsChannels.chosen
+            val related = com.sourabh.jarvistube.data.ShortsChannels.relatedTo(current)
+                .let { l -> if (chosen.isEmpty()) l else l.filter { v -> chosen.any { it.name.equals(v.channel, true) } }.ifEmpty { l.take(1) } }
+            val items = shorts.items
+            val at = items.indexOfFirst { it.url == current.url }
+            if (at < 0) return@launch
+            val fresh = SeenVideos.unseen(Feed.Shorts, related).filter { v -> items.none { it.url == v.url } }.take(3)
+            if (fresh.isEmpty()) return@launch
+            shorts = shorts.copy(items = items.take(at + 1) + fresh + items.drop(at + 1))
+        }
+    }
+
     fun closeShorts() {
         if (shortsViewer == null) return
         shortsViewer = null
@@ -606,6 +629,19 @@ class TubeViewModel(app: Application) : AndroidViewModel(app) {
         if (!shortsAllowed) return
         shortsJob?.cancel()
         accountShortsDone = false
+        // Channels chosen for Shorts: only theirs (and similar channels').
+        if (com.sourabh.jarvistube.data.ShortsChannels.chosen.isNotEmpty()) {
+            accountShorts = null
+            shortsJob = viewModelScope.launch {
+                shorts = shorts.copy(loading = true, error = null)
+                val got = runCatching { com.sourabh.jarvistube.data.ShortsChannels.next() }.getOrDefault(emptyList())
+                val fresh = SeenVideos.unseen(Feed.Shorts, got).ifEmpty { got }
+                shorts = if (fresh.isEmpty()) FeedState(error = "No Shorts from your channels right now. Pull down to try again.")
+                    else FeedState(items = fresh)
+                if (fresh.isNotEmpty()) { saveShorts(); prepareFirstShorts() }
+            }
+            return
+        }
         if (shortsFromAccount) {
             val src = com.sourabh.jarvistube.data.AccountShorts().also { accountShorts = it }
             shortsJob = viewModelScope.launch {
@@ -672,6 +708,16 @@ class TubeViewModel(app: Application) : AndroidViewModel(app) {
     fun loadMoreShorts() {
         val cur = shorts
         if (!shortsAllowed || cur.loading || cur.loadingMore || cur.items.isEmpty()) return
+        if (com.sourabh.jarvistube.data.ShortsChannels.chosen.isNotEmpty()) {
+            shortsJob = viewModelScope.launch {
+                shorts = cur.copy(loadingMore = true)
+                val more = runCatching { com.sourabh.jarvistube.data.ShortsChannels.next() }.getOrDefault(emptyList())
+                    .filter { v -> cur.items.none { it.url == v.url } }
+                shorts = cur.copy(items = cur.items + more, loadingMore = false)
+                saveShorts()
+            }
+            return
+        }
         // Signed in: more of the account's own Shorts feed while it lasts.
         val acct = accountShorts
             ?: if (shortsFromAccount && !accountShortsDone) com.sourabh.jarvistube.data.AccountShorts().also { accountShorts = it } else null
