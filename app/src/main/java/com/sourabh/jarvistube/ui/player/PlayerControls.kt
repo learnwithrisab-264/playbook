@@ -1,5 +1,6 @@
 package com.sourabh.jarvistube.ui.player
 
+import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.foundation.layout.offset
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 
@@ -206,9 +207,11 @@ internal fun Controls(
                     .clickable { Graph.player.togglePlay() },
                 contentAlignment = Alignment.Center
             ) {
+                // Ended: a Replay arrow (tap to watch again); nothing plays on its own.
+                val ended = ui.state == androidx.media3.common.Player.STATE_ENDED
                 Icon(
-                    if (ui.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    if (ui.isPlaying) "Pause" else "Play",
+                    when { ended -> Icons.Rounded.Replay; ui.isPlaying -> Icons.Rounded.Pause; else -> Icons.Rounded.PlayArrow },
+                    when { ended -> "Replay"; ui.isPlaying -> "Pause"; else -> "Play" },
                     tint = Color.White,
                     modifier = Modifier.size(36.dp)
                 )

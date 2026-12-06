@@ -1,5 +1,6 @@
 package com.sourabh.jarvistube.ui.player
 
+import androidx.compose.material.icons.rounded.Replay
 import com.sourabh.jarvistube.ui.theme.Brand
 import com.sourabh.jarvistube.ui.theme.Corners
 import com.sourabh.jarvistube.ui.theme.OnVideo
@@ -270,7 +271,7 @@ fun FloatingPlayer(now: NowPlaying, ui: PlayerUi, topInset: Dp, bottomInset: Dp,
                 }
                 IconButton(onClick = { Graph.player.togglePlay() }, modifier = Modifier.size(40.dp)) {
                     Icon(
-                        if (ui.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        if (ui.state == androidx.media3.common.Player.STATE_ENDED) Icons.Rounded.Replay else if (ui.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                         if (ui.isPlaying) "Pause" else "Play",
                         tint = Color.White
                     )

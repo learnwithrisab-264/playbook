@@ -91,6 +91,8 @@ internal fun VideoBox(
 ) {
     val player = Graph.player.player
     var controlsVisible by remember { mutableStateOf(true) }
+    // A video that ended shows its controls, with the Replay button in the middle.
+    LaunchedEffect(ui.state) { if (ui.state == androidx.media3.common.Player.STATE_ENDED) controlsVisible = true }
     val synced = Graph.player.loadedUrl.collectAsStateWithLifecycle().value == now.video.url
     val currentOnSwipe by androidx.compose.runtime.rememberUpdatedState(onSwipe)
     val currentOnPull by androidx.compose.runtime.rememberUpdatedState(onPull)

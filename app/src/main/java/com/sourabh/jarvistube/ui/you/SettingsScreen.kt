@@ -22,6 +22,7 @@ import com.sourabh.jarvistube.ui.common.SubPageHeader
 import com.sourabh.jarvistube.ui.player.CaptionText
 import android.widget.Toast
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -119,6 +120,7 @@ fun SettingsScreen(
                 when (page) {
                     "account" -> "Account"; "feed" -> "Feed and topics"; "look" -> "Appearance"
                     "playback" -> "Playback"; "captions" -> "Captions"; "privacy" -> "Privacy"
+                    "guide" -> "What this app can do"
                     else -> "Settings"
                 },
                 onBack = { if (page == "root") onBack() else page = "root" },
@@ -174,6 +176,7 @@ fun SettingsScreen(
             item {
                 SettingsGroup {
                     CategoryRow(Icons.Rounded.Lock, "Privacy", "Watch and search history") { page = "privacy" }
+                    CategoryRow(Icons.Rounded.Info, "What this app can do", "Every feature, in plain words") { page = "guide" }
                 }
             }
             // ---- About, and the maker's mark: quiet, centred, at the very end.
@@ -194,8 +197,12 @@ fun SettingsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.size(8.dp))
-                Text("ClearVision.Co", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
-                Text("Made for focus.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Made by Rishabh", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                Text(
+                    "What it can do: Settings › What this app can do",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.clip(Corners.medium).clickable { page = "guide" }.padding(horizontal = 8.dp, vertical = 4.dp)
+                )
             }
         }
         }
@@ -378,6 +385,8 @@ fun SettingsScreen(
         item { com.sourabh.jarvistube.ui.shorts.ShortsBlockCard() }
 
         }
+
+        if (page == "guide") appGuideItems()
 
         if (page == "privacy") {
         // ---- Privacy

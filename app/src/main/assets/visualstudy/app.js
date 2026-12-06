@@ -157,7 +157,9 @@ function renderTabs() {
   $("#listTitle").textContent = g ? (g.key === "solution" ? "Solutions to this question" : "More visual explanations") : "More visual explanations";
 }
 
-function play(i) {
+// fromTap: you chose this video (list, Play, Show another). Inside PlayBook a video never opens
+// by itself: results show first, and the video opens only when you tap.
+function play(i, fromTap = false) {
   state.index = i;
   const v = state.results[i];
   if (!v) return;
@@ -166,7 +168,7 @@ function play(i) {
     $("#player").innerHTML = `<button type="button" class="pb-card" id="pbAgain">
       <img src="${esc(v.thumb)}" alt=""><span class="pb-play">▶ Play</span></button>`;
     $("#pbAgain").onclick = () => sendToPlayBook(v);
-    sendToPlayBook(v);
+    if (fromTap) sendToPlayBook(v);
   } else {
     $("#player").innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(v.id)}?autoplay=1&rel=0&modestbranding=1"
       title="${esc(v.title)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
@@ -263,7 +265,7 @@ function renderList() {
     if (i === state.index) li.className = "active";
     li.innerHTML = `<div class="thumb"><img loading="lazy" src="${esc(v.thumb)}" alt=""><span>${fmtTime(v.seconds)}</span></div>
       <div><div class="t">${esc(v.title)}</div><div class="c">${esc(v.channel)}</div></div>`;
-    li.onclick = () => play(i);
+    li.onclick = () => play(i, true);
     return li;
   }));
 }
@@ -283,7 +285,7 @@ $("#save").onclick = () => {
 };
 $("#next").onclick = () => {
   window.Learn?.skipped(state.results[state.index]?.channel);
-  play((state.index + 1) % state.results.length);
+  play((state.index + 1) % state.results.length, true);
 };
 $("#search").onsubmit = (e) => { e.preventDefault(); search($("#q").value); };
 document.querySelectorAll("input[name=length]").forEach((r) => r.onchange = () => { if (state.query) search(state.query); });

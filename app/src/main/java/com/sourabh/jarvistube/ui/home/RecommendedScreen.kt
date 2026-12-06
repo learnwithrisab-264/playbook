@@ -64,9 +64,7 @@ fun RecommendedScreen(
         ) {
             item { HomeTopBar(onSearch = vm::openSearch, onProfile = onProfile) }
             item { ContinueWatching(vm) }
-            if (com.sourabh.jarvistube.AppSettings.userTopics.isEmpty()) item {
-                com.sourabh.jarvistube.ui.you.TopicsPrompt(onPick = { pickTopics = true })
-            }
+            // Topics are chosen in Settings › Feed and topics (no "Pick" card on Home).
             vm.recommendedSource?.takeIf { !feed.loading || feed.items.isNotEmpty() }?.let { source ->
                 item {
                     Text(

@@ -235,10 +235,11 @@ class PlayerController(val app: Context, http: OkHttpClient) {
                         resumedFrom = 0
                         player.seekTo(0)
                         player.play()
-                    } else {
-                        // Only what you queued plays next; no autoplay of related videos.
+                    } else if (musicMode) {
+                        // Songs go on through the Music tab's queue.
                         playNext()
                     }
+                    // Videos simply end (Replay shows); nothing plays on its own, not even the queue.
                 }
             }
         })
