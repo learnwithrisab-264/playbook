@@ -7,6 +7,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
+import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -79,197 +82,111 @@ object QuickPanel {
     var youRoute by mutableStateOf<String?>(null)
 }
 
-/** One shortcut in the sidebar's grid. */
-private class Shortcut(val id: String, val label: String, val icon: ImageVector, val color: Color)
-
-private val SHORTCUTS = listOf(
-    Shortcut("home", "Home", Icons.Rounded.Home, Color(0xFFE53935)),
-    Shortcut("shorts", "Shorts", Icons.Rounded.PlayCircle, Color(0xFFFF6D00)),
-    Shortcut("feed", "My Feed", Icons.Rounded.Subscriptions, Color(0xFF1E88E5)),
-    Shortcut("music", "Music", Icons.Rounded.LibraryMusic, Color(0xFF1DB954)),
-    Shortcut("visual", "Visual Study", Icons.Rounded.Lightbulb, Color(0xFFF9A825)),
-    Shortcut("you", "You", Icons.Rounded.AccountCircle, Color(0xFF5E35B1)),
-    Shortcut("history", "History", Icons.Rounded.History, Color(0xFF00897B)),
-    Shortcut("saved", "Saved", Icons.Rounded.School, Color(0xFF6D4C41)),
-    Shortcut("lowdata", "Low data", Icons.Rounded.DataSaverOn, Color(0xFF546E7A)),
-    Shortcut("related", "Related", Icons.Rounded.VideoLibrary, Color(0xFFD81B60)),
-    Shortcut("settings", "Settings", Icons.Rounded.Settings, Color(0xFF607D8B)),
-    Shortcut("guide", "Help", Icons.AutoMirrored.Rounded.HelpOutline, Color(0xFF3949AB)),
-)
-private val DEFAULT_GRID = listOf("home", "shorts", "music", "visual", "lowdata", "settings")
+/** One tab in the sidebar. */
+class SidebarTab(val label: String, val icon: ImageVector, val selectedIcon: ImageVector, val selected: Boolean, val onClick: () -> Unit)
 
 /**
- * Like the phone's own Smart Sidebar, inside this app only: a thin handle on the right edge.
- * Swipe it in (or tap it) for a floating card: two wide tiles (Search, Downloads), a grid of
- * shortcuts you pick with Edit. Hidden while a video is full screen and in Shorts.
+ * The app's sidebar, like the phone's own: a thin handle on the left edge. Swipe it in (or tap
+ * it) and a strip of icons with names (your tabs, Search, Settings) slides over the app, which
+ * blurs behind it; nothing on screen moves. Menu shows more (Downloads, History, Saved, switches).
+ * There is no bottom bar. Hidden while a video is full screen, in Shorts and in picture-in-picture.
  */
 @Composable
-fun QuickPanelHost(vm: TubeViewModel) {
-    val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("sidebar", android.content.Context.MODE_PRIVATE) }
-    val grid = remember {
-        mutableStateListOf<String>().apply { addAll(prefs.getString("grid", null)?.split(",")?.filter { it.isNotBlank() } ?: DEFAULT_GRID) }
-    }
-    var editing by remember { mutableStateOf(false) }
+fun QuickPanelHost(vm: TubeViewModel, tabs: List<SidebarTab>) {
+    var more by remember { mutableStateOf(false) }
     val hidden = vm.playerExpanded || vm.shortsViewer != null ||
         androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 320 // picture-in-picture
     if (hidden) { QuickPanel.open = false; return }
-
-    fun run(id: String) {
-        QuickPanel.open = false
-        when (id) {
-            "home", "shorts", "feed", "music", "you" -> QuickPanel.goTab = id
-            "visual" -> { if (!VisualMode.tabShown && !VisualMode.on) VisualMode.showTab(true); QuickPanel.goTab = "visual" }
-            "history" -> { QuickPanel.youRoute = "main"; QuickPanel.goTab = "you" }
-            "saved" -> { QuickPanel.youRoute = "study"; QuickPanel.goTab = "you" }
-            "settings" -> { QuickPanel.youRoute = "settings"; QuickPanel.goTab = "you" }
-            "guide" -> { QuickPanel.youRoute = "guide"; QuickPanel.goTab = "you" }
-            "downloads" -> { QuickPanel.youRoute = "downloads"; QuickPanel.goTab = "you" }
-            "search" -> vm.openSearch()
-            "lowdata" -> { QuickPanel.open = true; AppSettings.updateDataSaver(if (AppSettings.lowData) "off" else "on") }
-            "related" -> { QuickPanel.open = true; vm.showRelated = !vm.showRelated }
-        }
-    }
+    fun you(route: String) { QuickPanel.open = false; QuickPanel.youRoute = route; QuickPanel.goTab = "you" }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val handleY = maxHeight * 0.32f
-        // The handle: a soft bar on the right edge, easy to catch with a thumb.
+        // The handle: a soft bar on the left edge, where a thumb finds it.
         if (!QuickPanel.open) Box(
-            Modifier.align(Alignment.TopEnd).offset(y = handleY).width(22.dp).height(110.dp)
-                // This bit of the edge belongs to the handle, so swiping it opens the sidebar
-                // instead of Android's back gesture.
+            Modifier.align(Alignment.TopStart).offset(y = maxHeight * 0.32f).width(22.dp).height(110.dp)
+                // This bit of the edge belongs to the handle: swiping it opens the sidebar, not "back".
                 .systemGestureExclusion()
                 .pointerInput(Unit) {
                     var dx = 0f
                     detectHorizontalDragGestures(
                         onDragStart = { dx = 0f },
-                        onHorizontalDrag = { change, d -> change.consume(); dx += d; if (dx < -24f) QuickPanel.open = true }
+                        onHorizontalDrag = { change, d -> change.consume(); dx += d; if (dx > 24f) QuickPanel.open = true }
                     )
                 }
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { QuickPanel.open = true },
-            contentAlignment = Alignment.CenterEnd
+            contentAlignment = Alignment.CenterStart
         ) {
-            Box(Modifier.padding(end = 3.dp).width(5.dp).height(64.dp).clip(CircleShape)
+            Box(Modifier.padding(start = 3.dp).width(5.dp).height(64.dp).clip(CircleShape)
                 .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.30f)))
         }
 
         BackHandler(enabled = QuickPanel.open) { QuickPanel.open = false }
+        // Behind the sidebar: the app, blurred (by MainActivity) and dimmed a little.
         AnimatedVisibility(QuickPanel.open, enter = fadeIn(), exit = fadeOut()) {
             Box(
-                Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.18f))
+                Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.20f))
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { QuickPanel.open = false }
             )
         }
         AnimatedVisibility(
             QuickPanel.open,
-            enter = slideInHorizontally { it } + fadeIn(),
-            exit = slideOutHorizontally { it } + fadeOut(),
-            modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 56.dp, end = 10.dp)
+            enter = slideInHorizontally { -it } + fadeIn(),
+            exit = slideOutHorizontally { -it } + fadeOut()
         ) {
             val cs = MaterialTheme.colorScheme
             Column(
-                Modifier.width(236.dp).clip(RoundedCornerShape(30.dp)).background(cs.surfaceContainerHigh)
+                Modifier.fillMaxHeight().width(88.dp)
+                    .clip(RoundedCornerShape(topEnd = 26.dp, bottomEnd = 26.dp))
+                    .background(cs.surfaceContainerLow)
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                    .statusBarsPadding().navigationBarsPadding()
                     .verticalScroll(rememberScrollState())
-                    .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 14.dp),
+                    .padding(vertical = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Box(Modifier.width(36.dp).height(4.dp).clip(CircleShape).background(cs.onSurfaceVariant.copy(alpha = 0.35f)))
-                Spacer(Modifier.height(12.dp))
-                WideTile(Icons.Rounded.Search, "Search", Color(0xFF1E88E5)) { run("search") }
+                RailItem(Icons.Rounded.Menu, if (more) "Less" else "Menu", selected = more) { more = !more }
                 Spacer(Modifier.height(8.dp))
-                WideTile(Icons.Rounded.Download, "Downloads", Color(0xFF43A047)) { run("downloads") }
-                Spacer(Modifier.height(12.dp))
-                Box(Modifier.fillMaxWidth().height(1.dp).background(cs.outlineVariant))
-                Spacer(Modifier.height(10.dp))
-                // The grid: two shortcuts a row.
-                val shown = grid.mapNotNull { id -> SHORTCUTS.firstOrNull { it.id == id } }
-                shown.chunked(2).forEach { pair ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        pair.forEach { s ->
-                            val on = when (s.id) { "lowdata" -> AppSettings.lowData; "related" -> vm.showRelated; else -> null }
-                            GridIcon(s, on) { run(s.id) }
-                        }
-                        if (pair.size == 1) Spacer(Modifier.width(96.dp))
+                tabs.forEach { t -> RailItem(if (t.selected) t.selectedIcon else t.icon, t.label, t.selected) { t.onClick(); QuickPanel.open = false } }
+                Spacer(Modifier.height(14.dp))
+                Box(Modifier.width(36.dp).height(1.dp).background(cs.outlineVariant))
+                Spacer(Modifier.height(14.dp))
+                RailItem(Icons.Rounded.Search, "Search", false) { QuickPanel.open = false; vm.openSearch() }
+                RailItem(Icons.Rounded.Settings, "Settings", false) { you("settings") }
+                if (more) {
+                    Spacer(Modifier.height(14.dp))
+                    Box(Modifier.width(36.dp).height(1.dp).background(cs.outlineVariant))
+                    Spacer(Modifier.height(14.dp))
+                    RailItem(Icons.Rounded.Download, "Downloads", false) { you("downloads") }
+                    RailItem(Icons.Rounded.History, "History", false) { you("main") }
+                    RailItem(Icons.Rounded.School, "Saved", false) { you("study") }
+                    RailItem(Icons.Rounded.DataSaverOn, if (AppSettings.lowData) "Low data On" else "Low data Off", AppSettings.lowData) {
+                        AppSettings.updateDataSaver(if (AppSettings.lowData) "off" else "on")
                     }
+                    RailItem(Icons.Rounded.VideoLibrary, if (vm.showRelated) "Related On" else "Related Off", vm.showRelated) { vm.showRelated = !vm.showRelated }
+                    RailItem(Icons.AutoMirrored.Rounded.HelpOutline, "Help", false) { you("guide") }
                 }
-                Spacer(Modifier.height(10.dp))
-                Box(
-                    Modifier.width(160.dp).clip(CircleShape).background(cs.surfaceContainerHighest)
-                        .clickable { editing = true }.padding(vertical = 12.dp),
-                    contentAlignment = Alignment.Center
-                ) { Text("Edit", style = MaterialTheme.typography.titleMedium) }
             }
         }
     }
-
-    if (editing) EditShortcuts(grid, onDone = {
-        prefs.edit().putString("grid", grid.joinToString(",")).apply()
-        editing = false
-    })
 }
 
+/** An icon with its name under it, highlighted when it's where you are (or switched on). */
 @Composable
-private fun WideTile(icon: ImageVector, label: String, color: Color, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerLowest)
-            .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(color), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = Color.White, modifier = Modifier.size(21.dp))
-        }
-        Spacer(Modifier.size(12.dp))
-        Text(label, style = MaterialTheme.typography.titleMedium)
-    }
-}
-
-/** A round, colourful shortcut with its name; switches show On or Off. */
-@Composable
-private fun GridIcon(s: Shortcut, on: Boolean?, onClick: () -> Unit) {
+private fun RailItem(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
     Column(
-        Modifier.width(96.dp).clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(vertical = 8.dp),
+        Modifier.width(88.dp).clickable(onClick = onClick).padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
-            Modifier.size(54.dp).clip(RoundedCornerShape(16.dp))
-                .background(if (on == false) MaterialTheme.colorScheme.surfaceContainerHighest else s.color),
+            Modifier.width(56.dp).height(32.dp).clip(RoundedCornerShape(16.dp))
+                .background(if (selected) cs.secondaryContainer else Color.Transparent),
             contentAlignment = Alignment.Center
-        ) { Icon(s.icon, null, tint = if (on == false) MaterialTheme.colorScheme.onSurfaceVariant else Color.White, modifier = Modifier.size(28.dp)) }
-        Spacer(Modifier.height(6.dp))
+        ) { Icon(icon, label, tint = if (selected) cs.onSecondaryContainer else cs.onSurfaceVariant, modifier = Modifier.size(24.dp)) }
         Text(
-            if (on == null) s.label else s.label + if (on) " · On" else " · Off",
-            style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center, maxLines = 2
+            label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 2,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            color = if (selected) cs.onSurface else cs.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp, start = 4.dp, end = 4.dp)
         )
     }
-}
-
-/** Edit: pick the shortcuts the grid shows (in this order). */
-@Composable
-private fun EditShortcuts(grid: MutableList<String>, onDone: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDone,
-        title = { Text("Sidebar shortcuts") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                SHORTCUTS.forEach { s ->
-                    val checked = s.id in grid
-                    Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                            .clickable { if (checked) grid.remove(s.id) else grid.add(s.id) }
-                            .padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Checkbox(checked = checked, onCheckedChange = { if (it) grid.add(s.id) else grid.remove(s.id) })
-                        Box(Modifier.size(30.dp).clip(RoundedCornerShape(9.dp)).background(s.color), contentAlignment = Alignment.Center) {
-                            Icon(s.icon, null, tint = Color.White, modifier = Modifier.size(18.dp))
-                        }
-                        Spacer(Modifier.size(12.dp))
-                        Text(s.label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = onDone) { Text("Done") } }
-    )
 }

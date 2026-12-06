@@ -92,6 +92,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.draw.blur
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -458,7 +459,8 @@ private fun AppRoot(vm: TubeViewModel, inPip: Boolean) {
         !(com.sourabh.jarvistube.ui.visual.VisualStudySim.open && shownTab == Tab.Visual)
     val showMini = collapsed && controller.audioOnly && !music
     val showMusicBar = collapsed && music && !com.sourabh.jarvistube.ui.music.MusicUi.playerOpen
-    val barHeight = if (study.active) 0.dp else BAR_HEIGHT + 0.5.dp
+    // No bottom bar: the tabs are in the sidebar (the thin handle on the left edge).
+    val barHeight = 0.dp
     val miniPad = if (showMini || showMusicBar) 72.dp else 0.dp
     val statusInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val imeInset = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
@@ -471,28 +473,11 @@ private fun AppRoot(vm: TubeViewModel, inPip: Boolean) {
     Box(Modifier.fillMaxSize()) {
         if (!inPip) {
             Scaffold(
+                // The sidebar lies over the app; behind it, the app is softly blurred.
+                modifier = if (com.sourabh.jarvistube.ui.common.QuickPanel.open) Modifier.blur(14.dp) else Modifier,
                 containerColor = MaterialTheme.colorScheme.background,
                 contentWindowInsets = WindowInsets(0),
-                bottomBar = {
-                    if (study.active) {
-                        Spacer(Modifier.navigationBarsPadding())
-                    } else {
-                        BottomBar(tabs, current = shownTab, onSelect = { t ->
-                            // Switching tabs leaves an open artist page (it belongs to Music).
-                            com.sourabh.jarvistube.ui.music.MusicUi.artist = null
-                            // Tapping the tab you're on takes its feed back to the top.
-                            if (t == shownTab) barScope.launch {
-                                when (t) {
-                                    Tab.Home -> (if (homeRecommends) recommendedState else homeState).animateScrollToItem(0)
-                                    Tab.Feed -> feedState.animateScrollToItem(0)
-                                    Tab.Shorts -> shortsState.animateScrollToItem(0)
-                                    else -> Unit
-                                }
-                            }
-                            tab = t
-                        })
-                    }
-                }
+                bottomBar = { Spacer(Modifier.navigationBarsPadding()) }
             ) { padding ->
                 val bottom = padding.calculateBottomPadding() + miniPad
                 // Tabs you have opened stay composed (just not drawn), so switching back is
@@ -623,7 +608,28 @@ private fun AppRoot(vm: TubeViewModel, inPip: Boolean) {
         // Full-screen Shorts sit above every screen.
         vm.shortsViewer?.let { com.sourabh.jarvistube.ui.shorts.ShortsViewerScreen(vm, it, ui) }
         com.sourabh.jarvistube.ui.you.SaveToPlaylistHost()
-        com.sourabh.jarvistube.ui.common.QuickPanelHost(vm)
+        if (!study.active) com.sourabh.jarvistube.ui.common.QuickPanelHost(vm, tabs.map { t ->
+            com.sourabh.jarvistube.ui.common.SidebarTab(
+                label = when (t) { Tab.Visual -> "Study"; else -> t.label },
+                icon = t.unselectedIcon, selectedIcon = t.selectedIcon, selected = t == shownTab,
+                onClick = {
+                    // Switching tabs leaves an open artist page (it belongs to Music), search and pages.
+                    com.sourabh.jarvistube.ui.music.MusicUi.artist = null
+                    if (vm.searchOpen) vm.closeSearch()
+                    while (vm.pages.isNotEmpty()) vm.popPage()
+                    // Tapping the tab you're on takes its feed back to the top.
+                    if (t == shownTab) barScope.launch {
+                        when (t) {
+                            Tab.Home -> (if (homeRecommends) recommendedState else homeState).animateScrollToItem(0)
+                            Tab.Feed -> feedState.animateScrollToItem(0)
+                            Tab.Shorts -> shortsState.animateScrollToItem(0)
+                            else -> Unit
+                        }
+                    }
+                    tab = t
+                }
+            )
+        })
         com.sourabh.jarvistube.ui.downloads.DownloadSheetHost()
     }
     }
