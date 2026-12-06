@@ -79,7 +79,7 @@ private val GUIDE = listOf(
         "Several Google accounts; switch any time."
     )),
     GuideSection(Icons.Rounded.Tune, "Sidebar and data", listOf(
-        "The sidebar: swipe the thin bar on the left edge (or tap it). Your tabs, Search and Settings slide over the app; Menu shows Downloads, History, Saved and switches.",
+        "The sidebar: swipe the thin bar on the left edge (or tap it) for Search, Downloads, History, Saved, Settings, Help and the main switches.",
         "Low data mode: lower quality, lighter pictures and no preloading, automatic on mobile data."
     )),
 )

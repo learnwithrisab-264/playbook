@@ -87,13 +87,12 @@ class SidebarTab(val label: String, val icon: ImageVector, val selectedIcon: Ima
 
 /**
  * The app's sidebar, like the phone's own: a thin handle on the left edge. Swipe it in (or tap
- * it) and a strip of icons with names (your tabs, Search, Settings) slides over the app, which
- * blurs behind it; nothing on screen moves. Menu shows more (Downloads, History, Saved, switches).
- * There is no bottom bar. Hidden while a video is full screen, in Shorts and in picture-in-picture.
+ * it) and a strip slides over the app, which blurs behind it (nothing on screen moves): Search,
+ * Downloads, History, Saved, Settings, Help, and the main switches. The tabs stay in the bottom
+ * bar. Hidden while a video is full screen, in Shorts and in picture-in-picture.
  */
 @Composable
-fun QuickPanelHost(vm: TubeViewModel, tabs: List<SidebarTab>) {
-    var more by remember { mutableStateOf(false) }
+fun QuickPanelHost(vm: TubeViewModel) {
     val hidden = vm.playerExpanded || vm.shortsViewer != null ||
         androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 320 // picture-in-picture
     if (hidden) { QuickPanel.open = false; return }
@@ -143,27 +142,33 @@ fun QuickPanelHost(vm: TubeViewModel, tabs: List<SidebarTab>) {
                     .padding(vertical = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                RailItem(Icons.Rounded.Menu, if (more) "Less" else "Menu", selected = more) { more = !more }
-                Spacer(Modifier.height(8.dp))
-                tabs.forEach { t -> RailItem(if (t.selected) t.selectedIcon else t.icon, t.label, t.selected) { t.onClick(); QuickPanel.open = false } }
-                Spacer(Modifier.height(14.dp))
-                Box(Modifier.width(36.dp).height(1.dp).background(cs.outlineVariant))
-                Spacer(Modifier.height(14.dp))
+                // Shortcuts.
                 RailItem(Icons.Rounded.Search, "Search", false) { QuickPanel.open = false; vm.openSearch() }
+                RailItem(Icons.Rounded.Download, "Downloads", false) { you("downloads") }
+                RailItem(Icons.Rounded.History, "History", false) { you("main") }
+                RailItem(Icons.Rounded.School, "Saved", false) { you("study") }
                 RailItem(Icons.Rounded.Settings, "Settings", false) { you("settings") }
-                if (more) {
-                    Spacer(Modifier.height(14.dp))
-                    Box(Modifier.width(36.dp).height(1.dp).background(cs.outlineVariant))
-                    Spacer(Modifier.height(14.dp))
-                    RailItem(Icons.Rounded.Download, "Downloads", false) { you("downloads") }
-                    RailItem(Icons.Rounded.History, "History", false) { you("main") }
-                    RailItem(Icons.Rounded.School, "Saved", false) { you("study") }
-                    RailItem(Icons.Rounded.DataSaverOn, if (AppSettings.lowData) "Low data On" else "Low data Off", AppSettings.lowData) {
-                        AppSettings.updateDataSaver(if (AppSettings.lowData) "off" else "on")
-                    }
-                    RailItem(Icons.Rounded.VideoLibrary, if (vm.showRelated) "Related On" else "Related Off", vm.showRelated) { vm.showRelated = !vm.showRelated }
-                    RailItem(Icons.AutoMirrored.Rounded.HelpOutline, "Help", false) { you("guide") }
+                RailItem(Icons.AutoMirrored.Rounded.HelpOutline, "Help", false) { you("guide") }
+                Spacer(Modifier.height(12.dp))
+                Box(Modifier.width(36.dp).height(1.dp).background(cs.outlineVariant))
+                Spacer(Modifier.height(12.dp))
+                // Switches: highlighted when on, a tap flips them.
+                RailItem(Icons.Rounded.DataSaverOn, "Low data\n" + if (AppSettings.lowData) "On" else "Off", AppSettings.lowData) {
+                    AppSettings.updateDataSaver(if (AppSettings.lowData) "off" else "on")
                 }
+                RailItem(Icons.Rounded.Lightbulb, "Study mode\n" + if (VisualMode.locked) "Locked" else if (VisualMode.on) "On" else "Off", VisualMode.on) {
+                    if (!VisualMode.locked) VisualMode.switch(!VisualMode.on)
+                }
+                RailItem(Icons.Rounded.PlayCircle, "Shorts tab\n" + if (AppSettings.showShorts) "On" else "Off", AppSettings.showShorts) {
+                    AppSettings.updateShowShorts(!AppSettings.showShorts)
+                }
+                RailItem(Icons.Rounded.LibraryMusic, "Music tab\n" + if (AppSettings.showMusic) "On" else "Off", AppSettings.showMusic) {
+                    AppSettings.updateShowMusic(!AppSettings.showMusic)
+                }
+                RailItem(Icons.Rounded.Lightbulb, "Study tab\n" + if (VisualMode.tabShown) "On" else "Off", VisualMode.tabShown) {
+                    VisualMode.showTab(!VisualMode.tabShown)
+                }
+                RailItem(Icons.Rounded.VideoLibrary, "Related\n" + if (vm.showRelated) "On" else "Off", vm.showRelated) { vm.showRelated = !vm.showRelated }
             }
         }
     }
