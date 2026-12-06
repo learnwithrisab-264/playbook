@@ -518,15 +518,21 @@ class TubeViewModel(app: Application) : AndroidViewModel(app) {
         relatedJob?.cancel()
         relatedJob = viewModelScope.launch {
             kotlinx.coroutines.delay(2500) // only for a Short you actually watch, not one you swipe past
-            val chosen = com.sourabh.jarvistube.data.ShortsChannels.chosen
-            val related = com.sourabh.jarvistube.data.ShortsChannels.relatedTo(current)
-                .let { l -> if (chosen.isEmpty()) l else l.filter { v -> chosen.any { it.name.equals(v.channel, true) } }.ifEmpty { l.take(1) } }
             val items = shorts.items
             val at = items.indexOfFirst { it.url == current.url }
             if (at < 0) return@launch
-            val fresh = SeenVideos.unseen(Feed.Shorts, related).filter { v -> items.none { it.url == v.url } }.take(3)
-            if (fresh.isEmpty()) return@launch
-            shorts = shorts.copy(items = items.take(at + 1) + fresh + items.drop(at + 1))
+            if (com.sourabh.jarvistube.data.ShortsChannels.chosen.isNotEmpty()) {
+                // Your channels only: their Shorts about the same thing move up to play next.
+                val ahead = items.drop(at + 1)
+                val like = com.sourabh.jarvistube.data.ShortsChannels.relatedIn(current, ahead)
+                if (like.isEmpty()) return@launch
+                shorts = shorts.copy(items = items.take(at + 1) + like + ahead.filter { it !in like })
+            } else {
+                val related = com.sourabh.jarvistube.data.ShortsChannels.relatedTo(current)
+                val fresh = SeenVideos.unseen(Feed.Shorts, related).filter { v -> items.none { it.url == v.url } }
+                if (fresh.isEmpty()) return@launch
+                shorts = shorts.copy(items = items.take(at + 1) + fresh + items.drop(at + 1))
+            }
         }
     }
 
@@ -559,6 +565,9 @@ class TubeViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The saved list belongs to where it came from: this account, or topics for the region. */
     private fun shortsTag() = when {
+        // Your Shorts channels: the saved feed belongs to exactly this set of channels.
+        com.sourabh.jarvistube.data.ShortsChannels.chosen.isNotEmpty() ->
+            "channels:" + com.sourabh.jarvistube.data.ShortsChannels.chosen.map { it.url }.sorted().joinToString(",").hashCode()
         AppSettings.effectiveShortsTopics.isNotEmpty() ->
             "topics:" + AppSettings.effectiveShortsTopics.joinToString(",").lowercase().hashCode() + ":" + AppSettings.region
         com.sourabh.jarvistube.data.Session.isSignedIn -> "account:" + com.sourabh.jarvistube.data.Session.dataKey

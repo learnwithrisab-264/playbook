@@ -175,3 +175,11 @@ main { max-width: 1400px; margin: 0 auto; padding: 24px; }
 .topic.done .num { background: var(--accent); color: var(--on-accent, #fff); }
 .topic.done .tt { color: var(--muted); }
 .recent h2 { font-size: 15px; margin: 22px 2px 8px; }
+/* The search bar in the app's colours too; a clearly visible "done" circle. */
+.top { background: var(--bg); backdrop-filter: none; border-bottom: 1px solid var(--border); }
+.search input[type=search] { background: var(--panel); border-color: var(--border); }
+.length { background: var(--panel); border-color: var(--border); }
+.search > button.photo { background: var(--panel); border-color: var(--border); }
+.search > button[type=submit] { background: var(--accent); color: var(--on-accent, #fff); }
+.topic .tick { border-color: var(--muted); opacity: .8; }
+.topic.done .tick { opacity: 1; }
