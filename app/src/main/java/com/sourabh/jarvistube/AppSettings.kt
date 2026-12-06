@@ -123,7 +123,15 @@ object AppSettings {
 
     fun init(context: Context) {
         prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
-        appContext = context.applicationContext
+        runCatching {
+            val cm = context.getSystemService(android.net.ConnectivityManager::class.java)
+            metered = cm.isActiveNetworkMetered
+            cm.registerDefaultNetworkCallback(object : android.net.ConnectivityManager.NetworkCallback() {
+                override fun onCapabilitiesChanged(n: android.net.Network, caps: android.net.NetworkCapabilities) {
+                    metered = !caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+                }
+            })
+        }
         dataSaver = prefs.getString("dataSaver", "auto") ?: "auto"
         region = prefs.getString("region", "IN") ?: "IN"
         defaultQuality = prefs.getInt("quality", 0)
@@ -180,13 +188,14 @@ object AppSettings {
         dataSaver = mode
         prefs.edit().putString("dataSaver", mode).apply()
     }
-    private var appContext: android.content.Context? = null
+    /** On a metered (mobile) connection now; kept up to date by a network callback, not asked per frame. */
+    private var metered by mutableStateOf(false)
     /** Low data mode in effect now: always "on", or "auto" while on a metered (mobile) connection. */
     val lowData: Boolean
         get() = when (dataSaver) {
             "on" -> true
             "off" -> false
-            else -> appContext?.getSystemService(android.net.ConnectivityManager::class.java)?.isActiveNetworkMetered == true
+            else -> metered
         }
 
     fun updateDefaultQuality(height: Int) {

@@ -109,12 +109,15 @@ fun shimmerBrush(): Brush {
     )
 }
 
+private val BIG_THUMB = Regex("/(maxresdefault|sddefault|hq720|hqdefault|hq2|frame0)[^/]*[.](jpg|webp)")
+
 @Composable
 fun Thumb(url: String?, modifier: Modifier = Modifier) {
     // Low data mode: YouTube's small picture of the video (about a tenth of the size of the HD one).
-    val src = if (url != null && com.sourabh.jarvistube.AppSettings.lowData && url.contains("i.ytimg.com/vi/"))
-        url.replace(Regex("/(maxresdefault|sddefault|hq720|hqdefault|hq2|frame0)[^/]*[.](jpg|webp)"), "/mqdefault.jpg").substringBefore("?")
-    else url
+    val low = com.sourabh.jarvistube.AppSettings.lowData
+    val src = androidx.compose.runtime.remember(url, low) {
+        if (url != null && low && url.contains("i.ytimg.com/vi/")) url.replace(BIG_THUMB, "/mqdefault.jpg").substringBefore("?") else url
+    }
     AsyncImage(
         model = ImageRequest.Builder(LocalContext.current).data(src).crossfade(true).build(),
         contentDescription = null,
