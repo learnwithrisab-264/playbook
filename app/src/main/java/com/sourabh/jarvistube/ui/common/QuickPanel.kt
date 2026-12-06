@@ -69,13 +69,16 @@ object QuickPanel {
     var youRoute by mutableStateOf<String?>(null)
 }
 
-/** The ☰ button that opens the quick panel. */
+/** The ☰ button that opens the sidebar (on every tab and page). */
 @Composable
-fun QuickPanelButton() {
+fun SidebarButton() {
     IconButton(onClick = { QuickPanel.open = true }) {
-        Icon(Icons.Rounded.Menu, "Quick panel", Modifier.size(26.dp))
+        Icon(Icons.Rounded.Menu, "Sidebar", Modifier.size(26.dp))
     }
 }
+
+@Composable
+fun QuickPanelButton() = SidebarButton()
 
 /**
  * A panel from the left side with the switches you change most and a way to every place in the
@@ -96,8 +99,8 @@ fun QuickPanelHost(vm: TubeViewModel) {
         exit = slideOutHorizontally { -it }
     ) {
         Column(
-            Modifier.fillMaxHeight().width(300.dp)
-                .clip(RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp))
+            Modifier.fillMaxHeight().width(316.dp)
+                .clip(RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp))
                 .background(MaterialTheme.colorScheme.surfaceContainerLow)
                 .clickable(interactionSource = androidx.compose.runtime.remember { MutableInteractionSource() }, indication = null) {}
                 .statusBarsPadding().navigationBarsPadding()
@@ -106,13 +109,20 @@ fun QuickPanelHost(vm: TubeViewModel) {
         ) {
             fun go(tab: String) { QuickPanel.goTab = tab; QuickPanel.open = false }
             fun you(route: String) { QuickPanel.goTab = "you"; QuickPanel.youRoute = route; QuickPanel.open = false }
-            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                LogoMark()
-                Spacer(Modifier.weight(1f))
-                IconButton(onClick = { QuickPanel.open = false }) { Icon(Icons.Rounded.Close, "Close") }
+            // Header: the app, big and clear.
+            Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 4.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.foundation.Image(
+                    androidx.compose.ui.res.painterResource(com.sourabh.jarvistube.R.drawable.osmium_badge), null,
+                    Modifier.size(48.dp).clip(RoundedCornerShape(14.dp))
+                )
+                Spacer(Modifier.size(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("YouTube", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    Text("Made by Rishabh", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                IconButton(onClick = { QuickPanel.open = false }) { Icon(Icons.Rounded.Close, "Close sidebar") }
             }
-            Text("Made by Rishabh", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 16.dp, bottom = 8.dp))
+            Spacer(Modifier.size(6.dp))
 
             Section("Quick switches")
             SwitchRow(Icons.Rounded.DataSaverOn, "Low data mode",
@@ -123,6 +133,8 @@ fun QuickPanelHost(vm: TubeViewModel) {
                 checked = VisualMode.on, enabled = !VisualMode.locked, onChange = { VisualMode.switch(it) })
             SwitchRow(Icons.Rounded.PlayCircle, "Shorts tab", "Show Shorts in the bar",
                 checked = AppSettings.showShorts, onChange = { AppSettings.updateShowShorts(it) })
+            SwitchRow(Icons.Rounded.LibraryMusic, "Music tab", "Show Music in the bar",
+                checked = AppSettings.showMusic, onChange = { AppSettings.updateShowMusic(it) })
             SwitchRow(Icons.Rounded.VideoLibrary, "Related videos", "Under every video",
                 checked = vm.showRelated, onChange = { vm.showRelated = it })
 
@@ -130,7 +142,7 @@ fun QuickPanelHost(vm: TubeViewModel) {
             NavRow(Icons.Rounded.Home, "Home") { go("home") }
             if (AppSettings.showShorts) NavRow(Icons.Rounded.PlayCircle, "Shorts") { go("shorts") }
             NavRow(Icons.Rounded.Subscriptions, "My Feed") { go("feed") }
-            NavRow(Icons.Rounded.LibraryMusic, "Music") { go("music") }
+            if (AppSettings.showMusic) NavRow(Icons.Rounded.LibraryMusic, "Music") { go("music") }
             NavRow(Icons.Rounded.Lightbulb, "Visual Study") { if (!VisualMode.tabShown) VisualMode.showTab(true); go("visual") }
             NavRow(Icons.Rounded.History, "History and playlists") { you("main") }
 
@@ -146,8 +158,9 @@ fun QuickPanelHost(vm: TubeViewModel) {
 
 @Composable
 private fun Section(title: String) {
-    Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.padding(start = 16.dp, top = 14.dp, bottom = 4.dp))
+    Text(title.uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
+        fontWeight = FontWeight.Bold, letterSpacing = androidx.compose.ui.unit.TextUnit(1.2f, androidx.compose.ui.unit.TextUnitType.Sp),
+        modifier = Modifier.padding(start = 20.dp, top = 18.dp, bottom = 6.dp))
 }
 
 @Composable
@@ -156,10 +169,10 @@ private fun SwitchRow(icon: ImageVector, title: String, sub: String, checked: Bo
         Modifier.fillMaxWidth().clickable(enabled = enabled) { onChange(!checked) }.padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
+        IconChip(icon)
         Spacer(Modifier.size(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(title, style = MaterialTheme.typography.titleMedium)
             Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
@@ -173,8 +186,17 @@ private fun NavRow(icon: ImageVector, title: String, onClick: () -> Unit) {
             .clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
+        IconChip(icon)
         Spacer(Modifier.size(14.dp))
-        Text(title, style = MaterialTheme.typography.bodyLarge)
+        Text(title, style = MaterialTheme.typography.titleMedium)
     }
+}
+
+/** An icon on a soft tile of the theme colour. */
+@Composable
+private fun IconChip(icon: ImageVector) {
+    Box(
+        Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.13f)),
+        contentAlignment = Alignment.Center
+    ) { Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(21.dp)) }
 }

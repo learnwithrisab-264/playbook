@@ -78,8 +78,8 @@ private val GUIDE = listOf(
         "History and your YouTube history, playlists, subscriptions and downloads.",
         "Several Google accounts; switch any time."
     )),
-    GuideSection(Icons.Rounded.Tune, "Quick panel and data", listOf(
-        "Tap ☰ next to the logo for the quick panel: the main switches and a way to every page.",
+    GuideSection(Icons.Rounded.Tune, "Sidebar and data", listOf(
+        "Tap ☰ (top left, on every tab and page) for the sidebar: the main switches and a way to every page.",
         "Low data mode: lower quality, lighter pictures and no preloading, automatic on mobile data."
     )),
 )

@@ -393,7 +393,7 @@ private fun AppRoot(vm: TubeViewModel, inPip: Boolean) {
         visual.on -> listOf(Tab.Visual, Tab.You)
         else -> Tab.entries.filter {
             (it != Tab.Shorts || (vm.shortsAllowed && AppSettings.showShorts)) && it != Tab.Study &&
-                (it != Tab.Visual || visual.tabShown) &&
+                (it != Tab.Visual || visual.tabShown) && (it != Tab.Music || AppSettings.showMusic) &&
                 (it != Tab.Music || (!study.active && !study.lockActive))
         }
     }

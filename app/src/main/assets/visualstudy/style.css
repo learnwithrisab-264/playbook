@@ -139,3 +139,39 @@ main { max-width: 1400px; margin: 0 auto; padding: 24px; }
 .search > button.photo { padding: 9px 13px; font-size: 18px; line-height: 1; background: var(--panel);
   border: 1px solid var(--border); }
 .search > button.photo[hidden] { display: none; }
+
+/* ---- Rebuilt home: the app's own colours (set by PlayBook), exams, subjects, topics ---- */
+.top { padding: 10px 14px; gap: 10px; }
+.search { flex-wrap: wrap; gap: 8px; }
+.search input[type=search] { flex: 1 1 100%; padding: 13px 18px; font-size: 16px; }
+.search > button[type=submit] { margin-left: auto; }
+.home { padding: 6px 14px 24px; text-align: left; }
+.exams, .subjects { display: flex; gap: 8px; overflow-x: auto; padding: 8px 0; scrollbar-width: none; }
+.exams::-webkit-scrollbar, .subjects::-webkit-scrollbar { display: none; }
+.exam { flex: none; padding: 9px 18px; border-radius: 999px; border: 1px solid var(--border); background: var(--panel);
+  font-weight: 700; font-size: 15px; cursor: pointer; color: var(--muted); }
+.exam.active { background: var(--accent); border-color: var(--accent); color: var(--on-accent, #fff); }
+.subject { flex: none; padding: 7px 14px; border-radius: 10px; border: 0; background: transparent; font-weight: 600;
+  font-size: 14px; color: var(--muted); cursor: pointer; }
+.subject.active { background: var(--panel-2); color: var(--text); }
+.progress { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px;
+  margin: 10px 2px 6px; font-size: 13px; color: var(--muted); }
+.progress .bar { flex: 1 1 100%; height: 6px; border-radius: 6px; background: var(--panel-2); overflow: hidden; }
+.progress .bar i { display: block; height: 100%; background: var(--accent); border-radius: 6px; }
+.area { margin: 18px 2px 6px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+.topic { display: flex; align-items: center; gap: 12px; padding: 12px 12px; margin: 6px 0; border-radius: 14px;
+  background: var(--panel); border: 1px solid var(--border); cursor: pointer; }
+.topic:active { transform: scale(.99); }
+.topic .num { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--panel-2); font-size: 13px; font-weight: 700; color: var(--muted); }
+.topic .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.topic .tt { font-weight: 600; font-size: 15px; }
+.topic .ts { font-size: 12.5px; color: var(--muted); line-height: 1.35; }
+.topic .wk { flex: none; font-size: 11px; font-weight: 700; color: var(--muted); background: var(--panel-2);
+  padding: 3px 8px; border-radius: 999px; }
+.topic .tick { flex: none; width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--border);
+  background: transparent; color: var(--on-accent, #fff); font-weight: 800; cursor: pointer; padding: 0; }
+.topic.done .tick { background: var(--accent); border-color: var(--accent); }
+.topic.done .num { background: var(--accent); color: var(--on-accent, #fff); }
+.topic.done .tt { color: var(--muted); }
+.recent h2 { font-size: 15px; margin: 22px 2px 8px; }

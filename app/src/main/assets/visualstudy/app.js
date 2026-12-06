@@ -34,7 +34,76 @@ function chip(text, onClick) {
   return b;
 }
 
+// ---- Exams, subjects and topics (in study order), with what you have done ----
+let currentExam = store.get("exam", "CAT");
+function subjectOf(exam) { return store.get("subj:" + exam, window.EXAMS?.[exam]?.subjects?.[0]?.id); }
+function doneKey(exam, subj) { return `done:${exam}:${subj}`; }
+
+function renderExams() {
+  if (!window.EXAMS) return;
+  $("#exams").replaceChildren(...window.EXAM_ORDER.map((id) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.role = "tab";
+    b.className = "exam" + (id === currentExam ? " active" : "");
+    b.textContent = window.EXAMS[id].name;
+    b.onclick = () => { currentExam = id; store.set("exam", id); renderExams(); };
+    return b;
+  }));
+  renderSubjects();
+}
+
+function renderSubjects() {
+  const exam = window.EXAMS[currentExam];
+  const sid = subjectOf(currentExam);
+  $("#subjects").replaceChildren(...exam.subjects.map((s) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.role = "tab";
+    b.className = "subject" + (s.id === sid ? " active" : "");
+    b.textContent = s.name;
+    b.onclick = () => { store.set("subj:" + currentExam, s.id); renderSubjects(); };
+    return b;
+  }));
+  renderTopics();
+}
+
+function renderTopics() {
+  const exam = window.EXAMS[currentExam];
+  const subj = exam.subjects.find((s) => s.id === subjectOf(currentExam)) || exam.subjects[0];
+  const done = new Set(store.get(doneKey(currentExam, subj.id), []));
+  const n = subj.topics.length, d = subj.topics.filter((t) => done.has(t.t)).length;
+  $("#progress").innerHTML = `<span>${esc(exam.name)} · ${esc(subj.name)}</span><span>${d}/${n} done</span>
+    <div class="bar"><i style="width:${n ? Math.round(d * 100 / n) : 0}%"></i></div>`;
+  const out = [];
+  let area = null, i = 0;
+  for (const t of subj.topics) {
+    i++;
+    if (t.a !== area) {
+      area = t.a;
+      const h = document.createElement("div"); h.className = "area"; h.textContent = area; out.push(h);
+    }
+    const row = document.createElement("div");
+    row.className = "topic" + (done.has(t.t) ? " done" : "");
+    row.innerHTML = `<span class="num">${i}</span>
+      <span class="txt"><span class="tt">${esc(t.t)}</span>${t.s ? `<span class="ts">${esc(t.s)}</span>` : ""}</span>
+      ${t.w ? `<span class="wk">Wk ${esc(t.w)}</span>` : ""}
+      <button type="button" class="tick" aria-label="Mark ${esc(t.t)} as done">${done.has(t.t) ? "✓" : ""}</button>`;
+    row.onclick = (e) => {
+      if (e.target.closest(".tick")) {
+        const set = new Set(store.get(doneKey(currentExam, subj.id), []));
+        set.has(t.t) ? set.delete(t.t) : set.add(t.t);
+        store.set(doneKey(currentExam, subj.id), [...set]);
+        renderTopics();
+        return;
+      }
+      search(t.t);
+    };
+    out.push(row);
+  }
+  $("#topics").replaceChildren(...out);
+}
+
 function renderHome() {
+  renderExams();
   $("#chips").replaceChildren(...SUGGESTIONS.map((s) => chip(s, () => search(s))));
   const recent = store.get("recent", []);
   $("#recentWrap").hidden = !recent.length;
@@ -72,7 +141,9 @@ async function search(q) {
 
   try {
     const t0 = performance.now();
-    const res = await window.VisualEngine.find(q, length);
+    // The exam you study: CAT, NEET, GATE and UPSC search their own way; JEE keeps the visual search.
+    const exam = currentExam === "JEE" ? null : window.EXAMS?.[currentExam];
+    const res = await window.VisualEngine.find(q, length, exam);
     if (!res.groups.length) throw new Error("No videos found — try rephrasing your doubt.");
     if (window.Learn) res.groups.forEach((g) => { g.results = window.Learn.personalise(g.results); });
     state = { query: q, groups: res.groups, concept: res.concept, subject: res.subject, g: 0, results: res.groups[0].results, index: 0 };

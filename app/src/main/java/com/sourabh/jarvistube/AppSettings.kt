@@ -86,6 +86,12 @@ object AppSettings {
     val effectiveShortsTopics: List<String> get() = if (shortsTopicsSame) userTopics.toList() else shortsTopics.toList()
     /** The Shorts tab in the bottom bar. Off only hides the tab; Shorts in search stay. */
     var showShorts by mutableStateOf(true); private set
+    /** The Music tab in the bar (off hides it, like the Shorts tab). */
+    var showMusic by mutableStateOf(true); private set
+    fun updateShowMusic(on: Boolean) {
+        showMusic = on
+        prefs.edit().putBoolean("showMusic", on).apply()
+    }
     /** The Study tab in the bottom bar. Hiding it never stops a session or lock: see [studyTabRequired]. */
     var showStudy by mutableStateOf(true); private set
     /** Theme from the epics (ui/theme/Epic.kt); "agni" is PlayBook's original look. */
@@ -143,6 +149,7 @@ object AppSettings {
         shortsTopicsSame = prefs.getBoolean("shortsTopicsSame", false)
         fontKey = prefs.getString("font", "phone") ?: "phone"
         showShorts = prefs.getBoolean("showShorts", true)
+        showMusic = prefs.getBoolean("showMusic", true)
         showStudy = prefs.getBoolean("showStudy", true)
         appearance = prefs.getString("appearance", "dark") ?: "dark"
         themeKey = prefs.getString("theme", "agni") ?: "agni"

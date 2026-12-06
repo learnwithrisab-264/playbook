@@ -2,6 +2,7 @@ package com.sourabh.jarvistube.ui.you
 
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.ClosedCaption
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Interests
@@ -390,6 +391,11 @@ fun SettingsScreen(
                     "Shorts from your account or your Shorts topics. Off hides the tab; Shorts in search still show.",
                     onClick = { AppSettings.updateShowShorts(!AppSettings.showShorts) }
                 ) { Switch(checked = AppSettings.showShorts, onCheckedChange = { AppSettings.updateShowShorts(it) }) }
+                SettingRow(
+                    Icons.Rounded.LibraryMusic, "Show Music tab",
+                    "Songs from YouTube Music. Off hides the tab (what is playing keeps playing).",
+                    onClick = { AppSettings.updateShowMusic(!AppSettings.showMusic) }
+                ) { Switch(checked = AppSettings.showMusic, onCheckedChange = { AppSettings.updateShowMusic(it) }) }
             }
         }
 
@@ -528,8 +534,8 @@ internal fun SettingRow(
         ) { Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(21.dp)) }
         Spacer(Modifier.size(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (trailing != null) {
             Spacer(Modifier.size(12.dp))
@@ -554,10 +560,31 @@ internal fun SettingsGroup(content: @Composable () -> Unit) {
 /** A row on the main Settings page that opens one area's page. */
 @Composable
 private fun CategoryRow(icon: ImageVector, title: String, summary: String, onClick: () -> Unit) {
-    SettingRow(icon, title, summary, onClick = onClick) {
+    // The main Settings page: each area with its own colour, big and easy to find.
+    val tint = CATEGORY_COLORS[Math.floorMod(title.hashCode(), CATEGORY_COLORS.size)]
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 14.dp, end = 12.dp, top = 14.dp, bottom = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        androidx.compose.foundation.layout.Box(
+            Modifier.size(44.dp).clip(com.sourabh.jarvistube.ui.theme.Corners.medium).background(tint),
+            contentAlignment = Alignment.Center
+        ) { Icon(icon, null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(24.dp)) }
+        Spacer(Modifier.size(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+            Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+        }
         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
+
+private val CATEGORY_COLORS = listOf(
+    androidx.compose.ui.graphics.Color(0xFF5B5BD6), androidx.compose.ui.graphics.Color(0xFF0E9F8E),
+    androidx.compose.ui.graphics.Color(0xFFE8590C), androidx.compose.ui.graphics.Color(0xFFD6336C),
+    androidx.compose.ui.graphics.Color(0xFF2F9E44), androidx.compose.ui.graphics.Color(0xFF1C7ED6),
+    androidx.compose.ui.graphics.Color(0xFF9C36B5), androidx.compose.ui.graphics.Color(0xFFE03131)
+)
 
 
 /** Pick the app's font: each name is shown in its own font. */

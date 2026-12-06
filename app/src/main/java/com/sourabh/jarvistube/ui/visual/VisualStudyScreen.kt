@@ -29,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -150,8 +151,37 @@ fun VisualStudyScreen(vm: TubeViewModel, bottomPadding: Dp) {
     // Leaving the tab pauses the page (no work in the background); coming back resumes it.
     LaunchedEffect(active) { if (active) web.onResume() else web.onPause() }
     androidx.compose.foundation.layout.Column(
-        Modifier.fillMaxSize().background(Color(0xFF0E1116)).statusBarsPadding().padding(bottom = bottomPadding)
+        Modifier.fillMaxSize().background(androidx.compose.material3.MaterialTheme.colorScheme.background).statusBarsPadding().padding(bottom = bottomPadding)
     ) {
+        // The page takes the app's own colours (and follows them when you change theme).
+        val cs = androidx.compose.material3.MaterialTheme.colorScheme
+        val themeJs = remember(cs) {
+            fun hex(c: Color) = "#%06X".format(0xFFFFFF and c.toArgb())
+            val vars = mapOf(
+                "--bg" to cs.background, "--panel" to cs.surfaceContainer, "--panel-2" to cs.surfaceContainerHighest,
+                "--text" to cs.onBackground, "--muted" to cs.onSurfaceVariant, "--accent" to cs.primary,
+                "--accent-2" to cs.tertiary, "--border" to cs.outlineVariant, "--on-accent" to cs.onPrimary
+            )
+            "(function(){var r=document.documentElement.style;" +
+                vars.entries.joinToString("") { (k, v) -> "r.setProperty('$k','${hex(v)}');" } +
+                "document.querySelector('meta[name=theme-color]')&&document.querySelector('meta[name=theme-color]').setAttribute('content','${hex(cs.background)}');})()"
+        }
+        LaunchedEffect(themeJs) {
+            VisualStudyWeb.themeJs = themeJs
+            web.setBackgroundColor(cs.background.toArgb())
+            web.evaluateJavascript(themeJs, null)
+        }
+        // Title row with the sidebar button, like every other tab.
+        androidx.compose.foundation.layout.Row(
+            Modifier.fillMaxWidth().padding(end = 12.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+        ) {
+            com.sourabh.jarvistube.ui.common.SidebarButton()
+            androidx.compose.material3.Text(
+                "Visual Study", style = androidx.compose.material3.MaterialTheme.typography.titleLarge,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+            )
+        }
         // While locked: how long is left.
         if (com.sourabh.jarvistube.data.VisualMode.locked) androidx.compose.foundation.layout.Row(
             Modifier.fillMaxWidth().background(Color(0xFF1F2630)).padding(horizontal = 16.dp, vertical = 8.dp),
@@ -177,6 +207,8 @@ object VisualStudySim {
 }
 
 private object VisualStudyWeb {
+    /** The app's colours as CSS, put on the page each time it loads. */
+    var themeJs: String? = null
     private var textReaderReady = false
     /** The text reader starts on first use (its auto-start at app launch is switched off in the manifest). */
     fun initTextReader(context: Context) {
@@ -312,6 +344,10 @@ private object VisualStudyWeb {
                 fun inWatch(on: Boolean) { main.post { onInWatch(on) } }
             }, "PlayBook")
             webViewClient = object : WebViewClient() {
+                override fun onPageFinished(view: WebView, url: String?) {
+                    themeJs?.let { view.evaluateJavascript(it, null) }
+                }
+
                 override fun shouldInterceptRequest(view: WebView, req: WebResourceRequest): WebResourceResponse? {
                     val u = req.url
                     if (u.host != HOST) return null

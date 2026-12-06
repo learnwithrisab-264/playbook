@@ -9,26 +9,25 @@
 </head>
 <body>
   <header class="top">
-    <a class="brand" href="/" aria-label="Visual Study home">
-      <span class="logo">◉</span> Visual Study
-    </a>
     <form id="search" class="search" autocomplete="off">
-      <input id="q" name="q" type="search" placeholder="Type a topic or paste a JEE question…" autofocus />
+      <input id="q" name="q" type="search" placeholder="Search a topic or paste a question…" />
       <div class="length" role="radiogroup" aria-label="Video length">
         <label><input type="radio" name="length" value="short" /> Quick</label>
         <label><input type="radio" name="length" value="medium" checked /> Standard</label>
         <label><input type="radio" name="length" value="deep" /> Deep</label>
       </div>
       <button type="button" id="photo" class="photo" title="Photo of a question" aria-label="Photo of a question" hidden>📷</button>
-      <button type="submit">Show me</button>
+      <button type="submit">Search</button>
     </form>
   </header>
 
   <main>
     <section id="home" class="home">
-      <h1>Don't read it. <em>See it.</em></h1>
-      <p>Type any doubt and get the best animated, visual explanation in seconds.</p>
-      <div class="chips" id="chips"></div>
+      <div class="exams" id="exams" role="tablist" aria-label="Exam"></div>
+      <div class="subjects" id="subjects" role="tablist" aria-label="Subject"></div>
+      <div class="progress" id="progress"></div>
+      <div class="topics" id="topics"></div>
+      <div class="chips" id="chips" hidden></div>
       <div id="recentWrap" class="recent" hidden>
         <h2>Your recent doubts</h2>
         <div class="chips" id="recent"></div>
@@ -72,6 +71,7 @@
 
   <script src="/concepts.js"></script>
   <script src="/engine.js"></script>
+  <script src="/exams.js"></script>
   <script src="/learn.js"></script>
   <script src="/app.js"></script>
 </body>

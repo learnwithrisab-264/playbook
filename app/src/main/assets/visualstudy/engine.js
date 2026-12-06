@@ -166,11 +166,11 @@
     return q.replace(/\s*\(?\b[A-D]\)\s.*$/s, "").replace(/\s+/g, " ").trim().slice(0, 160);
   }
 
-  async function findSolutions(question) {
-    const key = `sol|${question.toLowerCase()}`;
+  async function findSolutions(question, examQ = "jee") {
+    const key = `sol|${examQ}|${question.toLowerCase()}`;
     if (cache.has(key)) return cache.get(key);
     const q = cleanQuestion(question);
-    const lists = await Promise.allSettled([searchYouTube(q), searchYouTube(`${q} jee solution`)]);
+    const lists = await Promise.allSettled([searchYouTube(q), searchYouTube(`${q} ${examQ} solution`)]);
     const ok = lists.filter((l) => l.status === "fulfilled");
     if (!ok.length) throw lists[0].reason;
     const seen = new Map();
@@ -189,8 +189,70 @@
 
   const cache = new Map();
 
+  // ---- Exam topics (CAT, NEET, GATE, UPSC, and JEE topics from the list) ----
+  // Teaching for these exams is mostly explained by teachers, not animations: the search asks for
+  // the exam's own explanations and the channels students of that exam trust rank first.
+  function scoreExam(v, index, topic, exam, length) {
+    const title = v.title.toLowerCase(), channel = v.channel.toLowerCase();
+    const reasons = [];
+    let score = Math.max(0, 30 - index * 2);
+    const words = keyWords(topic);
+    const hits = words.filter((w) => title.includes(w)).length;
+    if (words.length) score += (hits / words.length) * 30;
+    if ((exam.channels || []).some((c) => channel.includes(c))) { score += 30; reasons.push(`Top ${exam.name} channel`); }
+    if (title.includes(exam.q.toLowerCase())) { score += 12; reasons.push(`${exam.name} level`); }
+    if (/anim|visual|graph|diagram|trick|shortcut|concept/.test(title)) score += 8;
+    if (/#shorts|reaction|podcast|vlog|motivation|result|topper interview/.test(title)) score -= 35;
+    const d = v.seconds;
+    const ranges = { short: [120, 600], medium: [300, 1800], deep: [900, 5400] };
+    const [lo, hi] = ranges[length] || ranges.medium;
+    if (d === 0) score -= 10; else if (d < 60) score -= 40;
+    else if (d >= lo && d <= hi) { score += 16; reasons.push(`${Math.round(d / 60)} min`); }
+    else if (d > hi * 2) score -= 15;
+    if (v.views > 0) score += Math.min(15, Math.log10(v.views) * 2.2);
+    return { ...v, score: Math.round(score), reasons };
+  }
+
+  async function findExamTopic(topic, exam, length) {
+    const key = `exam|${exam.q}|${topic.toLowerCase()}|${length}`;
+    if (cache.has(key)) return cache.get(key);
+    const queries = [`${topic} ${exam.q} concept explained`, `${topic} ${exam.q} tricks`];
+    const lists = await Promise.allSettled(queries.map(searchYouTube));
+    const ok = lists.filter((l) => l.status === "fulfilled");
+    if (!ok.length) throw lists[0].reason;
+    const seen = new Map();
+    for (const l of ok) l.value.forEach((v, i) => {
+      const s = scoreExam(v, i, topic, exam, length);
+      const prev = seen.get(v.id);
+      if (!prev) seen.set(v.id, s); else prev.score = Math.max(prev.score, s.score) + 8;
+    });
+    const results = [...seen.values()].sort((a, b) => b.score - a.score).slice(0, 12);
+    cache.set(key, results);
+    return results;
+  }
+
   // Main entry. Returns { mode, concept?, groups: [{ key, label, sub?, results }] }
-  async function find(query, length) {
+  // exam: an entry of window.EXAMS, or null for the classic JEE visual search.
+  async function find(query, length, exam) {
+    if (exam && exam.q !== "JEE") {
+      if (!looksLikeQuestion(query)) {
+        const results = await findExamTopic(query, exam, length);
+        return { mode: "topic", groups: [{ key: "visual", label: `${exam.name} explanations`, results }] };
+      }
+      // A pasted or photographed question: solutions to it, and the idea behind it.
+      const [sol, idea] = await Promise.allSettled([
+        findSolutions(query, exam.q),
+        findExamTopic(keyWords(query).slice(0, 6).join(" "), exam, length),
+      ]);
+      if (sol.status === "rejected" && idea.status === "rejected") throw sol.reason;
+      return {
+        mode: "question", subject: exam.name, concept: null,
+        groups: [
+          { key: "solution", label: "See it solved", results: sol.value || [] },
+          { key: "concept", label: "Learn the method", results: idea.value || [] },
+        ].filter((g) => g.results.length),
+      };
+    }
     if (!looksLikeQuestion(query)) {
       const results = await findVisual(query, length);
       return { mode: "topic", groups: [{ key: "visual", label: "Visual explanations", results }] };
