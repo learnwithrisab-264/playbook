@@ -94,6 +94,7 @@ fun SettingsScreen(
     var fontDialog by remember { mutableStateOf(false) }
     /** "root" is the main list; every area has its own page. */
     var page by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("root") }
+    androidx.compose.runtime.LaunchedEffect(com.sourabh.jarvistube.ui.common.QuickPanel.youRoute) { if (com.sourabh.jarvistube.ui.common.QuickPanel.youRoute == "guide") { page = "guide"; com.sourabh.jarvistube.ui.common.QuickPanel.youRoute = null } }
     androidx.activity.compose.BackHandler(enabled = page != "root" && !vm.playerExpanded) { page = "root" }
     var clearWatch by remember { mutableStateOf(false) }
     if (clearWatch) ClearHistoryDialog(onDismiss = { clearWatch = false })

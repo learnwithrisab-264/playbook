@@ -62,9 +62,10 @@ internal fun TopicChip(label: String, selected: Boolean, onClick: () -> Unit) {
 @Composable
 internal fun HomeTopBar(onSearch: () -> Unit, onProfile: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+        Modifier.fillMaxWidth().padding(start = 0.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        QuickPanelButton()
         LogoMark()
         Spacer(Modifier.weight(1f))
         IconButton(onClick = onSearch) { Icon(Icons.Rounded.Search, "Search", Modifier.size(26.dp)) }

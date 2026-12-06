@@ -368,6 +368,14 @@ private fun AppRoot(vm: TubeViewModel, inPip: Boolean) {
         if (ui.isPlaying && !controller.audioOnly && !controller.musicMode) window?.addFlags(flag) else window?.clearFlags(flag)
     }
     var tab by rememberSaveable { mutableStateOf(Tab.Home) }
+    // The quick panel (☰) can switch tabs.
+    LaunchedEffect(com.sourabh.jarvistube.ui.common.QuickPanel.goTab) {
+        when (com.sourabh.jarvistube.ui.common.QuickPanel.goTab) {
+            "home" -> tab = Tab.Home; "shorts" -> tab = Tab.Shorts; "feed" -> tab = Tab.Feed
+            "music" -> tab = Tab.Music; "visual" -> tab = Tab.Visual; "you" -> tab = Tab.You
+        }
+        if (com.sourabh.jarvistube.ui.common.QuickPanel.goTab != null) { vm.playerExpanded = false; com.sourabh.jarvistube.ui.common.QuickPanel.goTab = null }
+    }
     val homeState = rememberLazyListState()
     val expanded = vm.playerExpanded && now != null
     val lib: LibraryViewModel = viewModel()
@@ -615,6 +623,7 @@ private fun AppRoot(vm: TubeViewModel, inPip: Boolean) {
         // Full-screen Shorts sit above every screen.
         vm.shortsViewer?.let { com.sourabh.jarvistube.ui.shorts.ShortsViewerScreen(vm, it, ui) }
         com.sourabh.jarvistube.ui.you.SaveToPlaylistHost()
+        com.sourabh.jarvistube.ui.common.QuickPanelHost(vm)
         com.sourabh.jarvistube.ui.downloads.DownloadSheetHost()
     }
     }

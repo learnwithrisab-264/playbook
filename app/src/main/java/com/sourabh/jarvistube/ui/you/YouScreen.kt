@@ -19,6 +19,13 @@ import com.sourabh.jarvistube.TubeViewModel
 @Composable
 fun YouScreen(vm: TubeViewModel, lib: LibraryViewModel, bottomPadding: Dp, onSignIn: () -> Unit) {
     var route by rememberSaveable { mutableStateOf("main") }
+    // The quick panel (☰) can send you to a page of You.
+    androidx.compose.runtime.LaunchedEffect(com.sourabh.jarvistube.ui.common.QuickPanel.youRoute) {
+        com.sourabh.jarvistube.ui.common.QuickPanel.youRoute?.let { r ->
+            route = if (r == "guide") "settings" else r
+            if (r != "guide") com.sourabh.jarvistube.ui.common.QuickPanel.youRoute = null // "guide" is picked up by Settings
+        }
+    }
     // Not while the full player is open: Back must collapse the player first, not close the
     // page hidden underneath it.
     BackHandler(enabled = route != "main" && !vm.playerExpanded && LocalTabActive.current) { route = "main" }

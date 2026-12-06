@@ -79,7 +79,7 @@ private val GUIDE = listOf(
         "Several Google accounts; switch any time."
     )),
     GuideSection(Icons.Rounded.Tune, "Quick panel and data", listOf(
-        "Swipe from the left edge (or tap ☰) for the quick panel: settings and shortcuts in one place.",
+        "Tap ☰ next to the logo for the quick panel: the main switches and a way to every page.",
         "Low data mode: lower quality, lighter pictures and no preloading, automatic on mobile data."
     )),
 )
