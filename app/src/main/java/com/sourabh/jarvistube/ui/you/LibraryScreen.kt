@@ -351,10 +351,9 @@ private fun YouTopBar(
     val a = lib?.account
     val cs = MaterialTheme.colorScheme
     Row(
-        Modifier.fillMaxWidth().padding(start = 0.dp, end = 4.dp, top = 8.dp, bottom = 4.dp),
+        Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        com.sourabh.jarvistube.ui.common.SidebarButton()
         if (a != null) {
             Row(
                 Modifier.weight(1f).clip(com.sourabh.jarvistube.ui.theme.Corners.pill).clickable(onClick = onSwitch)

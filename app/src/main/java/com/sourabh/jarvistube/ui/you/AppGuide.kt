@@ -79,7 +79,7 @@ private val GUIDE = listOf(
         "Several Google accounts; switch any time."
     )),
     GuideSection(Icons.Rounded.Tune, "Sidebar and data", listOf(
-        "Tap ☰ (top left, on every tab and page) for the sidebar: the main switches and a way to every page.",
+        "The sidebar: swipe the thin bar on the right edge (or tap it) for Search, Downloads and your shortcuts. Edit picks the shortcuts.",
         "Low data mode: lower quality, lighter pictures and no preloading, automatic on mobile data."
     )),
 )

@@ -171,17 +171,7 @@ fun VisualStudyScreen(vm: TubeViewModel, bottomPadding: Dp) {
             web.setBackgroundColor(cs.background.toArgb())
             web.evaluateJavascript(themeJs, null)
         }
-        // Title row with the sidebar button, like every other tab.
-        androidx.compose.foundation.layout.Row(
-            Modifier.fillMaxWidth().padding(end = 12.dp),
-            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-        ) {
-            com.sourabh.jarvistube.ui.common.SidebarButton()
-            androidx.compose.material3.Text(
-                "Visual Study", style = androidx.compose.material3.MaterialTheme.typography.titleLarge,
-                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
-            )
-        }
+
         // While locked: how long is left.
         if (com.sourabh.jarvistube.data.VisualMode.locked) androidx.compose.foundation.layout.Row(
             Modifier.fillMaxWidth().background(Color(0xFF1F2630)).padding(horizontal = 16.dp, vertical = 8.dp),

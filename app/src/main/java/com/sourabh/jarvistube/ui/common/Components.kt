@@ -340,10 +340,7 @@ fun SubPageHeader(title: String, onBack: () -> Unit, large: Boolean = false) {
             IconButton(onClick = onBack) {
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back")
             }
-            if (!large) Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-            else Spacer(Modifier.weight(1f))
-            // The sidebar is one tap away on every page.
-            SidebarButton()
+            if (!large) Text(title, style = MaterialTheme.typography.titleLarge)
         }
         // A big page title under the back arrow, for top-level pages like Settings.
         if (large) Text(

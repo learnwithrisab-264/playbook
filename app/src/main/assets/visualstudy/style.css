@@ -183,3 +183,14 @@ main { max-width: 1400px; margin: 0 auto; padding: 24px; }
 .search > button[type=submit] { background: var(--accent); color: var(--on-accent, #fff); }
 .topic .tick { border-color: var(--muted); opacity: .8; }
 .topic.done .tick { opacity: 1; }
+
+/* Trimmed: one search row (box, photo, Search); nothing shown that isn't needed. */
+.search { flex-wrap: nowrap; }
+.search input[type=search] { flex: 1 1 auto; min-width: 0; }
+.search > button[type=submit] { margin-left: 0; padding: 11px 16px; }
+.tabs[hidden], #yt[hidden], #timing[hidden], .length { display: none !important; }
+.search { gap: 6px; }
+.search > button[type=submit] { padding: 11px 14px; }
+.search > button.photo { padding: 8px 10px; font-size: 17px; }
+.search input[type=search] { padding: 12px 14px; }
+.home { padding-top: 0; }

@@ -129,7 +129,7 @@ async function search(q) {
   if (!q) return;
   $("#q").value = q;
   $("#q").blur(); // close the phone keyboard so the video is visible
-  const length = document.querySelector("input[name=length]:checked").value;
+  const length = "medium";
   history.replaceState(null, "", `?q=${encodeURIComponent(q)}&length=${length}`);
 
   $("#home").hidden = true; $("#watch").hidden = true;
@@ -359,7 +359,7 @@ $("#next").onclick = () => {
   play((state.index + 1) % state.results.length, true);
 };
 $("#search").onsubmit = (e) => { e.preventDefault(); search($("#q").value); };
-document.querySelectorAll("input[name=length]").forEach((r) => r.onchange = () => { if (state.query) search(state.query); });
+
 document.addEventListener("keydown", (e) => {
   if (e.key === "/" && document.activeElement !== $("#q")) { e.preventDefault(); $("#q").focus(); $("#q").select(); }
 });

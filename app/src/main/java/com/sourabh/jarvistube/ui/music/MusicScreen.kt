@@ -154,12 +154,10 @@ fun MusicScreen(bottomPadding: Dp) {
         val l = list
         if (l == null) {
             item {
-                androidx.compose.foundation.layout.Row(
-                    Modifier.padding(top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically
-                ) {
-                    com.sourabh.jarvistube.ui.common.SidebarButton()
-                    Text("Music", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                }
+                Text(
+                    "Music", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp)
+                )
             }
             item {
                 TextField(

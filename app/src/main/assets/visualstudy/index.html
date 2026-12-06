@@ -11,13 +11,8 @@
   <header class="top">
     <form id="search" class="search" autocomplete="off">
       <input id="q" name="q" type="search" placeholder="Search a topic or paste a question…" />
-      <div class="length" role="radiogroup" aria-label="Video length">
-        <label><input type="radio" name="length" value="short" /> Quick</label>
-        <label><input type="radio" name="length" value="medium" checked /> Standard</label>
-        <label><input type="radio" name="length" value="deep" /> Deep</label>
-      </div>
       <button type="button" id="photo" class="photo" title="Photo of a question" aria-label="Photo of a question" hidden>📷</button>
-      <button type="submit">Search</button>
+      <button type="submit" aria-label="Search">Go</button>
     </form>
   </header>
 
@@ -51,13 +46,13 @@
           <div class="actions">
             <button id="next" class="primary">Not clear? Show another ↻</button>
             <button id="save">☆ Save</button>
-            <a id="yt" target="_blank" rel="noopener">Open on YouTube ↗</a>
+            <a id="yt" hidden></a>
           </div>
           <div class="chapters" id="chapters" hidden></div>
         </div>
       </div>
       <aside class="side">
-        <h3><span id="listTitle">More visual explanations</span> <span id="timing"></span></h3>
+        <h3><span id="listTitle">More visual explanations</span> <span id="timing" hidden></span></h3>
         <ol id="list"></ol>
       </aside>
     </section>
