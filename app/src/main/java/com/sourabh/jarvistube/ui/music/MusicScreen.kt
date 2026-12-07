@@ -212,7 +212,7 @@ fun MusicScreen(bottomPadding: Dp) {
                         contentPadding = PaddingValues(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        items(Music.recent.toList(), key = { it.url }) { s ->
+                        items(Music.recent.toList().distinctBy { it.url }, key = { it.url }) { s ->
                             Column(Modifier.width(132.dp).clickable { play(s, Music.recent.toList(), "Recently played") }) {
                                 Thumb(s.thumb, Modifier.size(132.dp).clip(RoundedCornerShape(6.dp)))
                                 Spacer(Modifier.height(8.dp))
@@ -356,7 +356,7 @@ fun MusicScreen(bottomPadding: Dp) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(24.dp)
                     )
                 }
-                else -> items(songs, key = { "song:" + it.url }) { s ->
+                else -> items(songs.distinctBy { it.url }, key = { "song:" + it.url }) { s ->
                     SongRow(s, onClick = { play(s, songs, l.title) }, playlist = l.playlist)
                 }
             }

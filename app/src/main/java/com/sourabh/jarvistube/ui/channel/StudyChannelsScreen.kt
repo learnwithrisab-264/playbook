@@ -128,15 +128,15 @@ internal fun StudyChannelsScreen(vm: TubeViewModel, lib: LibraryViewModel, botto
         searchError?.let { e -> item { ErrorBox(e, onRetry = { search() }) } }
         if (results.isNotEmpty()) {
             item { SectionHeader("Search results") }
-            items(results, key = { "r:" + it.url }) { c -> ChannelPickRow(vm, c) }
+            items(results.distinctBy { it.url }, key = { "r:" + it.url }) { c -> ChannelPickRow(vm, c) }
         }
         if (StudyChannels.list.isNotEmpty()) {
             item { SectionHeader("My Channels") }
-            items(StudyChannels.list.toList(), key = { "s:" + it.url }) { c -> ChannelPickRow(vm, c) }
+            items(StudyChannels.list.toList().distinctBy { it.url }, key = { "s:" + it.url }) { c -> ChannelPickRow(vm, c) }
         }
         if (subs.isNotEmpty()) {
             item { SectionHeader("From your subscriptions") }
-            items(subs, key = { "y:" + it.url }) { c -> ChannelPickRow(vm, c) }
+            items(subs.distinctBy { it.url }, key = { "y:" + it.url }) { c -> ChannelPickRow(vm, c) }
         }
     }
 }

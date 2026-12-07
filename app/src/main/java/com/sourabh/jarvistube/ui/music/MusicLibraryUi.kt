@@ -309,7 +309,7 @@ internal fun ArtistScreen(name: String, bottomPadding: Dp, onBack: () -> Unit) {
                     if (shown != null && shown.second == null) item {
                         Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                     }
-                    items(songs, key = { "a:" + it.url }) { s -> SongRow(s, onClick = { playSong(context, s, songs, source) }) }
+                    items(songs.distinctBy { it.url }, key = { "a:" + it.url }) { s -> SongRow(s, onClick = { playSong(context, s, songs, source) }) }
                     if (shown == null) {
                         listOf("Albums" to a.albums, "Singles" to a.singles).forEach { (title, cards) ->
                             if (cards.isNotEmpty()) {

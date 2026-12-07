@@ -1,5 +1,6 @@
 package com.sourabh.jarvistube.data
 
+import okhttp3.RequestBody.Companion.toRequestBody
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.runtime.getValue
@@ -28,8 +29,8 @@ object ShortsChannels {
 
     /** Each channel's Shorts tab, and where its next page is. */
     private class Cursor(var next: String?, var done: Boolean = false)
-    private val cursors = HashMap<String, Cursor>()
-    private val shortsParams = HashMap<String, String>()
+    private val cursors = java.util.concurrent.ConcurrentHashMap<String, Cursor>()
+    private val shortsParams = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     fun init(context: Context) {
         p = context.getSharedPreferences("shorts_channels", Context.MODE_PRIVATE)
@@ -166,7 +167,7 @@ object ShortsChannels {
             .put("hl", loc.hl).put("gl", loc.gl)))
         val req = okhttp3.Request.Builder().url("https://www.youtube.com/youtubei/v1/search?prettyPrint=false")
             .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36")
-            .post(okhttp3.RequestBody.create("application/json".toMediaTypeOrNull(), body.toString().replace("%3D", "=")))
+            .post(body.toString().replace("%3D", "=").toRequestBody("application/json".toMediaTypeOrNull()))
             .build()
         val json = com.sourabh.jarvistube.Graph.http.newCall(req).execute().use { r -> if (!r.isSuccessful) return@withContext emptyList(); JSONObject(r.body!!.string()) }
         val out = ArrayList<Pair<ChannelRef, Long>>()
@@ -250,19 +251,6 @@ object ShortsChannels {
         }
     }
 
-    /**
-     * Shorts from [pool] (your channels' feed) about the same thing as [current]: the ones sharing
-     * the most words with it first, the same channel breaking ties.
-     */
-    fun relatedIn(current: VideoItem, pool: List<VideoItem>): List<VideoItem> {
-        val kws = keywords(listOf(current.title), current.channel, 6).toSet()
-        if (kws.isEmpty()) return emptyList()
-        return pool.filter { it.url != current.url }
-            .map { v -> v to (v.title.lowercase().split(Regex("[^a-z0-9]+")).count { it in kws } * 2 + if (v.channel == current.channel) 1 else 0) }
-            .filter { it.second >= 2 }
-            .sortedByDescending { it.second }.map { it.first }
-    }
-
     private val STOP = setOf(
         "the", "and", "for", "you", "your", "this", "that", "with", "how", "what", "why", "are", "was", "his", "her",
         "shorts", "short", "video", "viral", "trending", "subscribe", "like", "new", "best", "top", "part", "from",
@@ -281,11 +269,4 @@ object ShortsChannels {
         return counts.entries.sortedByDescending { it.value }.take(n).map { it.key }
     }
 
-    /** Shorts like [short]: same words in their titles, the most watched first. */
-    suspend fun relatedTo(short: VideoItem): List<VideoItem> {
-        val q = keywords(listOf(short.title), short.channel).take(3).joinToString(" ")
-        if (q.isBlank()) return emptyList()
-        return runCatching { ShortsSearch(q, ShortsSearch.SORTS[0]).load() }.getOrDefault(emptyList())
-            .filter { it.url != short.url }.sortedByDescending { it.views }
-    }
 }

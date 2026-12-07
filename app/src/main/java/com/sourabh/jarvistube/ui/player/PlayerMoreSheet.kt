@@ -1,5 +1,8 @@
 package com.sourabh.jarvistube.ui.player
 
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Today
 
 import com.sourabh.jarvistube.ui.downloads.DownloadSheet
@@ -24,11 +27,8 @@ import androidx.compose.material.icons.rounded.ClosedCaption
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.HighQuality
-import androidx.compose.material.icons.rounded.KeyboardArrowLeft
-import androidx.compose.material.icons.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SkipNext
@@ -125,7 +125,7 @@ fun PlayerMoreSheetHost(now: NowPlaying, ui: PlayerUi) {
                     HorizontalDivider(Modifier.padding(vertical = 8.dp))
                     SwitchRow(Icons.Rounded.Headphones, "Listen (audio only)", player.audioOnly) { player.updateAudioOnly(it) }
                     if (!locked) {
-                        SheetRow(Icons.Rounded.QueueMusic, "Queue", "${player.queue.size}") { showQueue = true }
+                        SheetRow(Icons.AutoMirrored.Rounded.QueueMusic, "Queue", "${player.queue.size}") { showQueue = true }
                         if (now.info != null) SheetRow(Icons.Rounded.Download, "Download", null) { close(); DownloadSheet.open(now.video, now.info) }
                         if (com.sourabh.jarvistube.data.Session.isSignedIn) {
                             SheetRow(Icons.Rounded.BookmarkBorder, "Save to playlist", null) { close(); SaveToPlaylist.open(now.video) }
@@ -190,7 +190,7 @@ private fun SheetRow(icon: ImageVector, title: String, value: String?, onClick: 
         if (value != null) {
             Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.size(4.dp))
-            Icon(Icons.Rounded.KeyboardArrowRight, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -214,7 +214,7 @@ private fun SubPage(title: String, onBack: () -> Unit, content: @Composable () -
         Modifier.fillMaxWidth().clickable(onClick = onBack).padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(Icons.Rounded.KeyboardArrowLeft, "Back", Modifier.size(28.dp))
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Back", Modifier.size(28.dp))
         Spacer(Modifier.size(8.dp))
         Text(title, style = MaterialTheme.typography.titleMedium)
     }

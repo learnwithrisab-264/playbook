@@ -363,7 +363,7 @@ private fun AppRoot(vm: TubeViewModel, inPip: Boolean) {
     val now by controller.now.collectAsStateWithLifecycle()
     val ui = rememberPlayerUi(controller.player)
     // Keep the display on while a video is actually playing (not for audio-only).
-    val window = (androidx.compose.ui.platform.LocalContext.current as? android.app.Activity)?.window
+    val window = androidx.activity.compose.LocalActivity.current?.window
     LaunchedEffect(ui.isPlaying, controller.audioOnly, controller.musicMode) {
         val flag = android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
         if (ui.isPlaying && !controller.audioOnly && !controller.musicMode) window?.addFlags(flag) else window?.clearFlags(flag)

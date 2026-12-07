@@ -8,14 +8,12 @@ class FeedPagesTest {
     private fun v(n: Int) = VideoItem("u$n", "t$n", "c", null, 100, 0, null, false)
 
     @Test
-    fun newPagesAreKeptAndOldOnesComeBackFromMemory() {
+    fun moreVideosAreAddedAsANewPage() {
         var feed = FeedState(items = (1..3).map(::v))
         feed = feed.withNewPage(feed.items + (4..5).map(::v))
         assertEquals(2, feed.pageCount)
         assertEquals(1, feed.page)
-        assertEquals(listOf("u4", "u5"), feed.pageItems().map { it.url })
-        feed = feed.showPage(0)
-        assertEquals(listOf("u1", "u2", "u3"), feed.pageItems().map { it.url })
+        assertEquals(listOf("u1", "u2", "u3", "u4", "u5"), feed.items.map { it.url })
     }
 
     @Test

@@ -138,12 +138,6 @@ object Corners {
     val pill = CircleShape // chips, round buttons, avatars
 }
 
-object IconSize {
-    val small = 18.dp // inside chips and rows of text
-    val medium = 24.dp // normal buttons
-    val large = 34.dp // big player buttons, empty-screen icons
-}
-
 /** Animation lengths in milliseconds, scaled by the Animation style in Settings (0 when off). */
 object Motion {
     private val scale: Float get() = MotionStyle.of(com.sourabh.jarvistube.AppSettings.motionStyle).scale

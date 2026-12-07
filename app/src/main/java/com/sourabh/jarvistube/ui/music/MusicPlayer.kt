@@ -204,8 +204,10 @@ fun MusicPlayerScreen(ui: PlayerUi, onClose: () -> Unit) {
             // space that's left, so the lyrics card below always fits.
             var drag by remember { mutableFloatStateOf(0f) }
             Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 16.dp), contentAlignment = Alignment.Center) {
+            // Old and new cover cross-fade (each drawn with its own picture).
             AnimatedContent(
-                targetState = n.video.url,
+                targetState = n.video,
+                contentKey = { it.url },
                 transitionSpec = { fadeIn(tween(300)) togetherWith fadeOut(tween(200)) },
                 label = "cover",
                 modifier = Modifier.aspectRatio(1f)
@@ -218,9 +220,9 @@ fun MusicPlayerScreen(ui: PlayerUi, onClose: () -> Unit) {
                             onDragCancel = { drag = 0f }
                         ) { _, dx -> drag += dx }
                     }
-            ) { _ ->
+            ) { song ->
                 Thumb(
-                    n.video.thumb,
+                    song.thumb,
                     Modifier.fillMaxSize().shadow(24.dp, RoundedCornerShape(8.dp)).clip(RoundedCornerShape(8.dp))
                 )
             }

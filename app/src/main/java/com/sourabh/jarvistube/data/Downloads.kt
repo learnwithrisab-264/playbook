@@ -405,22 +405,6 @@ object Downloads {
         }
     }
 
-    private fun copySamples(ex: MediaExtractor, muxer: MediaMuxer, outTrack: Int) {
-        val buf = ByteBuffer.allocate(2 * 1024 * 1024)
-        val info = MediaCodec.BufferInfo()
-        while (true) {
-            buf.clear()
-            val size = ex.readSampleData(buf, 0)
-            if (size < 0) break
-            info.set(
-                0, size, ex.sampleTime,
-                if (ex.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0
-            )
-            muxer.writeSampleData(outTrack, buf, info)
-            ex.advance()
-        }
-    }
-
     // ---------------------------------------------------------------- index
 
     private fun indexFile() = File(dir, "index.json")

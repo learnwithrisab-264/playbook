@@ -210,11 +210,6 @@ object AppSettings {
         prefs.edit().putInt("quality", height).apply()
     }
 
-    fun updateShowRecommended(on: Boolean) {
-        showRecommended = on
-        prefs.edit().putBoolean("showRecommended", on).apply()
-    }
-
     fun updateUserTopics(topics: List<String>) {
         val clean = topics.map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
         userTopics.clear()
@@ -248,11 +243,6 @@ object AppSettings {
         get() = Graph.study.let { it.active || it.lockActive || it.limitLocked }
 
     val studyTabShown: Boolean get() = showStudy || studyTabRequired
-
-    fun updateShowStudy(on: Boolean) {
-        showStudy = on
-        prefs.edit().putBoolean("showStudy", on).apply()
-    }
 
     fun updateCaptionLanguage(lang: String?) {
         captionLanguage = lang

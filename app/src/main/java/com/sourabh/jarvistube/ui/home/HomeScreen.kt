@@ -204,7 +204,7 @@ internal fun StudyChannelsRow(
                     }
                 }
             }
-            items(channels.toList(), key = { it.url }) { c ->
+            items(channels.toList().distinctBy { it.url }, key = { it.url }) { c ->
                 ChannelBubble(c.name, selected == c.url, onClick = { onSelect(c) }) { Avatar(c.name, 56, c.avatar) }
             }
             item(key = "add") {

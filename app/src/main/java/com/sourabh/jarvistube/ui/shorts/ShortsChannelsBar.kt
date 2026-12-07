@@ -66,7 +66,7 @@ fun ShortsChannelsBar(onChanged: () -> Unit) {
         )
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = 2.dp)) {
             item { AddChip { adding = true } }
-            items(ShortsChannels.chosen, key = { "c:" + it.url }) { c ->
+            items(ShortsChannels.chosen.distinctBy { it.url }, key = { "c:" + it.url }) { c ->
                 ChannelChip(c, trailing = Icons.Rounded.Close, chosen = true) { ShortsChannels.remove(c); onChanged() }
             }
         }
@@ -80,7 +80,7 @@ fun ShortsChannelsBar(onChanged: () -> Unit) {
                 if (ShortsChannels.similarLoading && ShortsChannels.similar.isEmpty()) item {
                     CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
                 }
-                items(ShortsChannels.similar, key = { "s:" + it.url }) { c ->
+                items(ShortsChannels.similar.distinctBy { it.url }, key = { "s:" + it.url }) { c ->
                     ChannelChip(c, trailing = Icons.Rounded.Add, chosen = false) { ShortsChannels.add(c); onChanged() }
                 }
             }
@@ -190,7 +190,7 @@ fun SavedShortsRow(onPlay: (com.sourabh.jarvistube.data.VideoItem) -> Unit) {
             modifier = Modifier.padding(start = 4.dp, bottom = 6.dp)
         )
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = 2.dp)) {
-            items(saved, key = { "saved:" + it.url }) { v ->
+            items(saved.distinctBy { it.url }, key = { "saved:" + it.url }) { v ->
                 Box(Modifier.size(width = 108.dp, height = 192.dp).clip(MaterialTheme.shapes.medium).clickable { onPlay(v) }) {
                     com.sourabh.jarvistube.ui.common.Thumb(v.thumb, Modifier.fillMaxWidth().heightIn(min = 192.dp))
                     Text(

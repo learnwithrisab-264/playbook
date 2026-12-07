@@ -1,5 +1,6 @@
 package com.sourabh.jarvistube.ui.common
 
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.DateRange
 
 import androidx.compose.material.icons.rounded.Today
@@ -32,7 +33,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.BookmarkBorder
@@ -177,7 +177,7 @@ fun VideoCard(
                     )
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.add_to_queue)) },
-                        leadingIcon = { Icon(Icons.Rounded.PlaylistAdd, null) },
+                        leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, null) },
                         onClick = { menu = false; Graph.player.enqueue(video); toast("Added to queue") }
                     )
                     if (com.sourabh.jarvistube.data.Session.isSignedIn) {

@@ -1,5 +1,6 @@
 package com.sourabh.jarvistube.ui.visual
 
+import okhttp3.RequestBody.Companion.toRequestBody
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
@@ -236,7 +237,7 @@ private object VisualStudyWeb {
         val req = Request.Builder()
             .url("https://www.youtube.com/youtubei/v1/next?prettyPrint=false")
             .header("User-Agent", UA)
-            .post(okhttp3.RequestBody.create("application/json".toMediaType(), body.toString()))
+            .post(body.toString().toRequestBody("application/json".toMediaType()))
             .build()
         val json = Graph.http.newCall(req).execute().use { res ->
             if (!res.isSuccessful) return emptyList()

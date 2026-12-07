@@ -55,7 +55,7 @@ internal fun ThemeGallery() {
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        items(EpicTheme.entries, key = { it.key }) { t ->
+        items(EpicTheme.entries.distinctBy { it.key }, key = { it.key }) { t ->
             ThemeCard(t, selected = AppSettings.themeKey == t.key) {
                 if (AppSettings.themeKey != t.key) touch()
                 AppSettings.updateTheme(t.key)

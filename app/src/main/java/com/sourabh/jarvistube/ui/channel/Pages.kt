@@ -98,7 +98,7 @@ internal fun LazyListScope.entryItems(vm: TubeViewModel, state: TabState, onRetr
         state.error != null && state.items.isEmpty() -> item { ErrorBox(state.error, onRetry = onRetry) }
         state.items.isEmpty() -> item { EmptyLine("Nothing here yet.") }
         else -> {
-            items(state.items, key = { it.key }) { e ->
+            items(state.items.distinctBy { it.key }, key = { it.key }) { e ->
                 when (e) {
                     is Entry.Video -> VideoCard(e.video, onClick = { vm.play(e.video) })
                     is Entry.Playlist -> Row(

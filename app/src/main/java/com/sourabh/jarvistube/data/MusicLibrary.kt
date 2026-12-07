@@ -26,7 +26,7 @@ object MusicLibrary {
         prefs = context.getSharedPreferences("music_library", Context.MODE_PRIVATE)
         runCatching { liked.addAll(read(JSONArray(prefs.getString("liked", "[]")))) }
         runCatching {
-            val o = JSONObject(prefs.getString("playlists", "{}"))
+            val o = JSONObject(prefs.getString("playlists", null) ?: "{}")
             val names = JSONArray(prefs.getString("playlistOrder", "[]"))
             for (i in 0 until names.length()) {
                 val n = names.getString(i)

@@ -78,7 +78,7 @@ fun SeekPreview(info: StreamInfo?, positionMs: Long, durationMs: Long, small: Bo
             Modifier.offset { IntOffset(x.roundToInt(), 0) },
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            if (page != null && bounds != null) {
+            if (page != null) {
                 Canvas(
                     Modifier.size(previewW, previewH).clip(Corners.small)
                         .border(1.5.dp, Color.White, Corners.small)

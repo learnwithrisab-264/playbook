@@ -119,7 +119,7 @@ internal fun MoreVideosPanel(now: NowPlaying, onPlay: (VideoItem) -> Unit, onClo
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            items(list, key = { it.url }) { v -> StripCard(v) { onPlay(v) } }
+            items(list.distinctBy { it.url }, key = { it.url }) { v -> StripCard(v) { onPlay(v) } }
         }
     }
 }

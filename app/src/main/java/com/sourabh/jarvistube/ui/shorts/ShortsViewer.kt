@@ -93,7 +93,7 @@ fun ShortsViewerScreen(vm: TubeViewModel, viewer: ShortsViewer, ui: PlayerUi) {
     val items = viewer.items()
     val pager = rememberPagerState(initialPage = viewer.start) { items.size }
     val player = Graph.player.player
-    val activity = LocalContext.current as? Activity
+    val activity = androidx.activity.compose.LocalActivity.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
 
     BackHandler { vm.closeShorts() }

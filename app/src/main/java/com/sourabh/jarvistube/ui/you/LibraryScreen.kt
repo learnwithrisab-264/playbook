@@ -243,7 +243,7 @@ private fun LazyListScope.libItems(
             )
         }
         else -> {
-            items(state.items, key = { it.key }) { item ->
+            items(state.items.distinctBy { it.key }, key = { it.key }) { item ->
                 when (item) {
                     is LibVideo -> if (!com.sourabh.jarvistube.data.ContentFilter.hides(item.video)) {
                         val actions = when {

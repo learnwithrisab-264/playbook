@@ -61,25 +61,6 @@ object Translate {
         "about", "who", "when", "more", "one", "will", "would", "there", "their", "his", "her", "our", "out", "up"
     )
 
-    /**
-     * True when a comment is probably not English: mostly non-Latin letters (Hindi, Arabic, …) or
-     * Latin words with almost no common English words (Hinglish, Spanish, …). Short ones are left alone.
-     */
-    fun looksNonEnglish(text: String): Boolean {
-        // Links, @handles and #tags say nothing about the language.
-        val clean = text.replace(Regex("""https?://\S+|www\.\S+|[@#]\S+"""), " ")
-        val letters = clean.filter(Char::isLetter)
-        if (letters.length < 4) return false
-        val latin = letters.count { it in 'a'..'z' || it in 'A'..'Z' }
-        if (latin.toFloat() / letters.length < 0.7f) return true
-        val words = clean.lowercase().split(Regex("[^a-zà-ÿ']+")).filter { it.isNotEmpty() }
-        if (words.size < 3) return false
-        val foreign = words.count { it in otherLanguages }
-        val common = words.count { it in english }
-        // Clear signs of Hinglish / Spanish / French / German, or a long text with no English in it.
-        return foreign.toFloat() / words.size >= 0.15f || (words.size >= 8 && common == 0)
-    }
-
     /** Frequent words of Hinglish and other Latin-script languages that English never uses. */
     private val otherLanguages = setOf(
         // Hinglish

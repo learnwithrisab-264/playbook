@@ -226,7 +226,7 @@ internal fun ActiveSession(vm: TubeViewModel, bottomPadding: Dp) {
                     modifier = Modifier.fillMaxWidth().padding(32.dp)
                 )
             }
-            else -> items(shown, key = { it.url }) { v -> VideoCard(v, onClick = { vm.play(v) }) }
+            else -> items(shown.distinctBy { it.url }, key = { it.url }) { v -> VideoCard(v, onClick = { vm.play(v) }) }
         }
     }
 

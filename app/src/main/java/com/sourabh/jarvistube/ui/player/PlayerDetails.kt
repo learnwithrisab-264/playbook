@@ -1,5 +1,6 @@
 package com.sourabh.jarvistube.ui.player
 
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.StayCurrentPortrait
 
@@ -47,7 +48,6 @@ import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Language
-import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -301,7 +301,7 @@ internal fun Details(
                     selected = Graph.player.queue.isNotEmpty(),
                     onClick = { showQueue = true },
                     label = { Text("Queue (${Graph.player.queue.size})") },
-                    leadingIcon = { Icon(Icons.Rounded.QueueMusic, null, Modifier.size(18.dp)) }
+                    leadingIcon = { Icon(Icons.AutoMirrored.Rounded.QueueMusic, null, Modifier.size(18.dp)) }
                 )
                 if (showQueue) QueueSheet(onDismiss = { showQueue = false })
                 if (!Graph.study.lockActive) {
@@ -432,7 +432,7 @@ internal fun Details(
         // One lazy item per related video (drawn as you scroll, not all at once).
         if (!Graph.study.active && vm.showRelated) {
             val related = com.sourabh.jarvistube.data.Related.of(info, now.video)
-            items(related, key = { "rel:" + it.url }) { v -> VideoCard(v, onClick = { vm.play(v) }) }
+            items(related.distinctBy { it.url }, key = { "rel:" + it.url }) { v -> VideoCard(v, onClick = { vm.play(v) }) }
         }
     }
 }

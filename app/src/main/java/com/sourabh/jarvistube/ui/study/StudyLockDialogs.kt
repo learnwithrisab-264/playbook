@@ -102,54 +102,6 @@ internal fun LongLockDialog(
     )
 }
 
-/** Scroll wheel of 1–365 days, counted from [from] (now, or the current end when extending). */
-@Composable
-internal fun DaysWheelDialog(title: String, from: Long, onConfirm: (Int) -> Unit, onDismiss: () -> Unit) {
-    var days by remember { mutableIntStateOf(7) }
-    val textColor = MaterialTheme.colorScheme.onSurface.toArgb()
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Rounded.Lock, null, tint = JarvisCyan) },
-        title = { Text(title) },
-        text = {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    androidx.compose.ui.viewinterop.AndroidView(
-                        factory = { ctx ->
-                            android.widget.NumberPicker(ctx).apply {
-                                minValue = 1
-                                maxValue = 365
-                                value = days
-                                wrapSelectorWheel = false
-                                setTextColor(textColor)
-                                textSize = 64f
-                                descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
-                                setOnValueChangedListener { _, _, v -> days = v }
-                            }
-                        },
-                        modifier = Modifier.width(96.dp)
-                    )
-                    Spacer(Modifier.size(12.dp))
-                    Text(if (days == 1) "day" else "days", style = MaterialTheme.typography.titleLarge)
-                }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    "Music & entertainment stay blocked until ${lockDate(from + days * 86_400_000L)}. " +
-                        "The switch can't be turned off before then.",
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onConfirm(days) },
-                colors = ButtonDefaults.buttonColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.primary, contentColor = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary)
-            ) { Text(stringResource(R.string.lock)) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
-    )
-}
-
 /** Remaining time: "3d 04h", "5:07:09" or "07:09". */
 internal fun remainingText(sec: Long): String = when {
     sec >= 86_400 -> "%dd %02dh".format(sec / 86_400, sec % 86_400 / 3600)

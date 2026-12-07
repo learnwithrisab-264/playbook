@@ -38,19 +38,11 @@ data class FeedState(
 ) {
     val pageCount: Int get() = pageStarts.size
 
-    /** The videos of the page being shown. */
-    fun pageItems(): List<VideoItem> {
-        val start = pageStarts.getOrElse(page) { 0 }.coerceIn(0, items.size)
-        val end = (pageStarts.getOrNull(page + 1) ?: items.size).coerceIn(start, items.size)
-        return items.subList(start, end)
-    }
-
     /** Adds what Load more fetched as a new page and shows it. Nothing new = stay where you are. */
     fun withNewPage(merged: List<VideoItem>): FeedState =
         if (merged.size > items.size) copy(items = merged, pageStarts = pageStarts + items.size, page = pageStarts.size, loadingMore = false)
         else copy(loadingMore = false)
 
-    fun showPage(i: Int): FeedState = copy(page = i.coerceIn(0, pageStarts.size - 1))
 }
 
 class TubeViewModel(app: Application) : AndroidViewModel(app) {
@@ -367,10 +359,6 @@ class TubeViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** A page dot was tapped: show that page again from memory. */
-    fun showRecommendedPage(i: Int) { recommended = recommended.showPage(i) }
-    fun showStudyPage(i: Int) { studyFeed = studyFeed.showPage(i) }
-
     fun loadMoreRecommended() {
         if (!recommendedAllowed) return
         val cur = recommended
@@ -504,36 +492,9 @@ class TubeViewModel(app: Application) : AndroidViewModel(app) {
     fun openShorts(items: () -> List<VideoItem>, video: VideoItem, onMore: () -> Unit) {
         if (!shortsAllowed) return
         playerExpanded = false
-        shortsViewer = ShortsViewer(items, items().indexOfFirst { it.url == video.url }.coerceAtLeast(0), onMore)
-    }
-
-    /**
-     * Watching a Short: the next ones become Shorts like it (same subject, most watched first),
-     * put right after it, so the feed follows what you are watching.
-     */
-    private var relatedJob: kotlinx.coroutines.Job? = null
-    private val relatedDone = HashSet<String>()
-    fun shortsFollow(current: VideoItem) {
-        if (!relatedDone.add(current.url)) return
-        relatedJob?.cancel()
-        relatedJob = viewModelScope.launch {
-            kotlinx.coroutines.delay(2500) // only for a Short you actually watch, not one you swipe past
-            val items = shorts.items
-            val at = items.indexOfFirst { it.url == current.url }
-            if (at < 0) return@launch
-            if (com.sourabh.jarvistube.data.ShortsChannels.chosen.isNotEmpty()) {
-                // Your channels only: their Shorts about the same thing move up to play next.
-                val ahead = items.drop(at + 1)
-                val like = com.sourabh.jarvistube.data.ShortsChannels.relatedIn(current, ahead)
-                if (like.isEmpty()) return@launch
-                shorts = shorts.copy(items = items.take(at + 1) + like + ahead.filter { it !in like })
-            } else {
-                val related = com.sourabh.jarvistube.data.ShortsChannels.relatedTo(current)
-                val fresh = SeenVideos.unseen(Feed.Shorts, related).filter { v -> items.none { it.url == v.url } }
-                if (fresh.isEmpty()) return@launch
-                shorts = shorts.copy(items = items.take(at + 1) + fresh + items.drop(at + 1))
-            }
-        }
+        // Never the same Short twice in the pager (its pages are keyed by link).
+        val unique: () -> List<VideoItem> = { items().distinctBy { it.url } }
+        shortsViewer = ShortsViewer(unique, unique().indexOfFirst { it.url == video.url }.coerceAtLeast(0), onMore)
     }
 
     fun closeShorts() {

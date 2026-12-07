@@ -338,12 +338,12 @@ internal fun ChannelScreen(vm: TubeViewModel, page: Page.Channel, bottomPadding:
                 if (selected == "Home" && p.shorts.isNotEmpty() && vm.shortsAllowed) item {
                     Text("Shorts", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 8.dp))
                     LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(p.shorts, key = { it.url }) { v ->
+                        items(p.shorts.distinctBy { it.url }, key = { it.url }) { v ->
                             Box(Modifier.width(150.dp)) { ShortCard(v) { vm.openShorts({ p.shorts }, v) {} } }
                         }
                     }
                 }
-                items(p.items, key = { it.key }) { item ->
+                items(p.items.distinctBy { it.key }, key = { it.key }) { item ->
                     when (item) {
                         is LibVideo -> if (selected == "Home") VideoCard(item.video, onClick = { vm.play(item.video) })
                         else VideoRow(item.video) { vm.play(item.video) }

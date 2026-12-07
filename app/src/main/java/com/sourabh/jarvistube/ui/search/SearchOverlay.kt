@@ -244,7 +244,7 @@ fun SearchOverlay(vm: TubeViewModel, bottomPadding: Dp = 0.dp) {
                             modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp)
                         )
                     }
-                    items(vm.quickVideos, key = { "qv:" + it.url }) { v ->
+                    items(vm.quickVideos.distinctBy { it.url }, key = { "qv:" + it.url }) { v ->
                         Row(
                             Modifier.fillMaxWidth().clickable { focus.clearFocus(); keyboard?.hide(); vm.play(v) }
                                 .padding(horizontal = 16.dp, vertical = 8.dp),

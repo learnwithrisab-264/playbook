@@ -476,11 +476,6 @@ class PlayerController(val app: Context, http: OkHttpClient) {
     private fun savedPosition(url: String): Long =
         (resume.getLong(resumeKey(url), 0L).takeIf { it > 0 } ?: resume.getLong(url, 0L)).takeIf { it > 10_000 } ?: 0L
 
-    fun updateSkipCategories(keys: Set<String>) {
-        skipCategories = keys
-        prefs.edit().putStringSet("sbCategories", keys).apply()
-    }
-
     fun updateAudioOnly(on: Boolean) {
         audioOnly = on
         prefs.edit().putBoolean("audioOnly", on).apply()

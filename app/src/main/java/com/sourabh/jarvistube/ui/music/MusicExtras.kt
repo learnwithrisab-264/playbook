@@ -240,7 +240,7 @@ internal fun MusicSearchPage(
         else if (tab == 0) {
             val list = songs.orEmpty()
             if (list.isEmpty()) item { Text("No songs found.", modifier = Modifier.padding(24.dp)) }
-            items(list, key = { "s:" + it.url }) { s -> SongRow(s, onClick = { playSong(context, s, list, "“$query”") }) }
+            items(list.distinctBy { it.url }, key = { "s:" + it.url }) { s -> SongRow(s, onClick = { playSong(context, s, list, "“$query”") }) }
         } else {
             val list = cards.orEmpty()
             if (list.isEmpty()) item { Text("Nothing found.", modifier = Modifier.padding(24.dp)) }

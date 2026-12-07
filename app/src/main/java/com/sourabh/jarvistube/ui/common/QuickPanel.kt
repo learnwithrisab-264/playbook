@@ -85,9 +85,6 @@ object QuickPanel {
     var youRoute by mutableStateOf<String?>(null)
 }
 
-/** One tab in the sidebar. */
-class SidebarTab(val label: String, val icon: ImageVector, val selectedIcon: ImageVector, val selected: Boolean, val onClick: () -> Unit)
-
 /**
  * The app's sidebar, like the phone's own: a thin handle on the left edge. Swipe it in (or tap
  * it) and a strip slides over the app, which blurs behind it (nothing on screen moves): Search,

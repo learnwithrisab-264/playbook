@@ -182,29 +182,3 @@ private fun TopicToggle(label: String, on: Boolean, onClick: () -> Unit) {
         Text(label, color = fg, style = MaterialTheme.typography.labelLarge, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium)
     }
 }
-
-/** On Home, while no topics are chosen: one tap to pick them. */
-@Composable
-fun TopicsPrompt(onPick: () -> Unit) {
-    val cs = MaterialTheme.colorScheme
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
-            .clip(Corners.large)
-            .background(cs.primary.copy(alpha = 0.10f))
-            .clickable(onClick = onPick)
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(Icons.Rounded.Interests, null, tint = cs.primary, modifier = Modifier.size(28.dp))
-        Spacer(Modifier.size(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text("What do you want to watch?", style = MaterialTheme.typography.titleSmall)
-            Text(
-                "Pick your topics and recommendations and Shorts will follow them.",
-                style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant
-            )
-        }
-        Spacer(Modifier.size(8.dp))
-        Text("Pick", color = cs.primary, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-    }
-}

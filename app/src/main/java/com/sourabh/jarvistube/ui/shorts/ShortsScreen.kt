@@ -116,7 +116,7 @@ fun ShortsGrid(
                 EmptyState(Icons.Rounded.PlayCircle, "No Shorts here", emptyBody)
             }
             else -> {
-                items(feed.items.take(limit), key = { it.url }) { v -> ShortCard(v, onClick = { onPlay(v) }) }
+                items(feed.items.take(limit).distinctBy { it.url }, key = { it.url }) { v -> ShortCard(v, onClick = { onPlay(v) }) }
                 if (feed.loadingMore) item(span = { GridItemSpan(maxLineSpan) }) {
                     Box(Modifier.fillMaxWidth().height(72.dp), contentAlignment = Alignment.Center) {
                         com.sourabh.jarvistube.ui.theme.ChakraSpinner(30.dp)
