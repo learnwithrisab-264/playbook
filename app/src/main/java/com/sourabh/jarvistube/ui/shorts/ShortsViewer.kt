@@ -122,12 +122,15 @@ fun ShortsViewerScreen(vm: TubeViewModel, viewer: ShortsViewer, ui: PlayerUi) {
         items.getOrNull(page)?.let(vm::playShort)
         // The next Shorts follow this one (Shorts like it, right after it).
         items.getOrNull(page)?.let(vm::shortsFollow)
-        // Ready the next ones so a swipe starts quickly, and fetch more near the end.
-        // The next three: details and the first moments of video, so swiping never waits.
+        if (page >= items.size - 4) viewer.onMore()
+    }
+    // Ready the next three (details and the first moments of video) so a swipe starts at once.
+    // Runs again whenever the Shorts after this one change (they follow what you watch).
+    LaunchedEffect(pager.settledPage, items.getOrNull(pager.settledPage + 1)?.url, items.getOrNull(pager.settledPage + 2)?.url) {
+        val page = pager.settledPage
         items.getOrNull(page + 1)?.let { Repo.prefetchShort(it.url, it) }
         items.getOrNull(page + 2)?.let { Repo.prefetchShort(it.url, it) }
         items.getOrNull(page + 3)?.let { Repo.prefetchShort(it.url, it) }
-        if (page >= items.size - 4) viewer.onMore()
     }
 
     // Comments: the Short shrinks into the space above them and keeps playing, like YouTube.
@@ -382,25 +385,25 @@ private fun ShortPage(
                 }
             }
             val saveContext = LocalContext.current
-            val saved = video.url in ShortSaves.urls
+            // Save, like Instagram: a tap saves (into "Saved Shorts" in the Shorts tab, and your
+            // YouTube Watch later when signed in); a tap on Saved takes it out again.
+            val saved = com.sourabh.jarvistube.data.SavedShorts.has(video.url)
             ReelAction(
                 if (saved) androidx.compose.material.icons.Icons.Rounded.Bookmark else androidx.compose.material.icons.Icons.Rounded.BookmarkBorder,
                 if (saved) "Saved" else "Save"
             ) {
                 val id = com.sourabh.jarvistube.data.videoIdOf(video.url)
+                val signedIn = com.sourabh.jarvistube.data.Session.isSignedIn && id.length == 11
                 fun toast(t: String) = android.widget.Toast.makeText(saveContext, t, android.widget.Toast.LENGTH_SHORT).show()
-                when {
-                    !com.sourabh.jarvistube.data.Session.isSignedIn -> toast("Sign in to save Shorts")
-                    saved -> com.sourabh.jarvistube.ui.you.SaveToPlaylist.open(video) // change playlists or remove
-                    id.length != 11 -> com.sourabh.jarvistube.ui.you.SaveToPlaylist.open(video)
-                    else -> {
-                        ShortSaves.urls += video.url // filled at once; undone if YouTube says no
-                        scope.launch {
-                            val ok = runCatching { com.sourabh.jarvistube.data.InnerTube.addToPlaylist("WL", id) }.isSuccess
-                            if (ok) toast("Saved to Watch later \u00B7 tap Saved to change")
-                            else { ShortSaves.urls -= video.url; toast("Couldn't save. Check your connection") }
-                        }
-                    }
+                if (saved) {
+                    com.sourabh.jarvistube.data.SavedShorts.remove(video.url)
+                    toast("Removed from Saved Shorts")
+                    if (signedIn) scope.launch { runCatching { com.sourabh.jarvistube.data.InnerTube.removeFromPlaylist("WL", id, null) } }
+                } else {
+                    com.sourabh.jarvistube.data.SavedShorts.add(video.copy(title = current?.info?.name ?: video.title,
+                        channel = current?.info?.uploaderName ?: video.channel))
+                    toast("Saved · find it in the Shorts tab")
+                    if (signedIn) scope.launch { runCatching { com.sourabh.jarvistube.data.InnerTube.addToPlaylist("WL", id) } }
                 }
             }
             val context = LocalContext.current
@@ -502,11 +505,6 @@ private fun ShortSeekBar(ui: PlayerUi, onScrub: (Long?) -> Unit, modifier: Modif
             contentAlignment = Alignment.CenterEnd
         ) { Box(Modifier.size(14.dp).clip(CircleShape).background(primary)) }
     }
-}
-
-/** Shorts saved from the Save button this session (the icon shows filled). */
-private object ShortSaves {
-    val urls = androidx.compose.runtime.mutableStateListOf<String>()
 }
 
 /** Its own composable so position updates redraw only this line. */

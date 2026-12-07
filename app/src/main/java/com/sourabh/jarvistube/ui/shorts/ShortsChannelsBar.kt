@@ -172,3 +172,30 @@ private fun AddChannelDialog(onAdd: (ChannelRef) -> Unit, onDismiss: () -> Unit)
         confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } }
     )
 }
+
+/** "Saved Shorts": the ones you saved, newest first, one tap to watch them in a row. */
+@Composable
+fun SavedShortsRow(onPlay: (com.sourabh.jarvistube.data.VideoItem) -> Unit) {
+    val saved = com.sourabh.jarvistube.data.SavedShorts.items
+    if (saved.isEmpty()) return
+    Column(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+        Text(
+            "Saved Shorts · ${saved.size}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(start = 4.dp, bottom = 6.dp)
+        )
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = 2.dp)) {
+            items(saved, key = { "saved:" + it.url }) { v ->
+                Box(Modifier.size(width = 108.dp, height = 192.dp).clip(MaterialTheme.shapes.medium).clickable { onPlay(v) }) {
+                    com.sourabh.jarvistube.ui.common.Thumb(v.thumb, Modifier.fillMaxWidth().heightIn(min = 192.dp))
+                    Text(
+                        v.title, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.align(Alignment.BottomStart)
+                            .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.45f))
+                            .fillMaxWidth().padding(6.dp)
+                    )
+                }
+            }
+        }
+    }
+}

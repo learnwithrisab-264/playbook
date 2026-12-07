@@ -186,7 +186,7 @@ object ShortsChannels {
                 val candidates = found.distinctBy { it.first.url }
                     .filter { (r, subs) -> r.url !in mine && r.name.lowercase() !in names && subs >= 10_000 }
                     .sortedByDescending { (r, subs) -> (freq[r.url] ?: 0) * 10 + kotlin.math.log10(subs.toDouble()) }
-                    .take(12)
+                    .take(16)
                 // Check each candidate's own Shorts: same language, same subjects.
                 coroutineScope {
                     candidates.map { (r, subs) ->
@@ -197,6 +197,9 @@ object ShortsChannels {
                             val text = theirs.joinToString(" ").lowercase()
                             val overlap = kws.count { text.contains(it) }
                             if (overlap < 1) return@async null
+                            // Only creators who post Reels on Instagram too.
+                            val id = channelIdOf(r.url) ?: return@async null
+                            if (!runCatching { ChannelBrowse.onInstagram(id) }.getOrDefault(false)) return@async null
                             r to (overlap * 3.0 + (freq[r.url] ?: 0) * 2.0 + kotlin.math.log10(subs.toDouble()))
                         }
                     }.awaitAll().filterNotNull()

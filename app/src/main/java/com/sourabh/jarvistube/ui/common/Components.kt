@@ -344,7 +344,7 @@ fun SubPageHeader(title: String, onBack: () -> Unit, large: Boolean = false) {
         }
         // A big page title under the back arrow, for top-level pages like Settings.
         if (large) Text(
-            title, style = MaterialTheme.typography.displaySmall,
+            title, style = MaterialTheme.typography.headlineMedium,
             modifier = Modifier.padding(start = 20.dp, top = 2.dp, bottom = 4.dp)
         )
     }

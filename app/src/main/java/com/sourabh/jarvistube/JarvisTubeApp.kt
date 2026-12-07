@@ -31,6 +31,7 @@ class JarvisTubeApp : Application() {
         AppSettings.init(this)
         com.sourabh.jarvistube.data.VisualMode.init(this)
         com.sourabh.jarvistube.data.ShortsChannels.init(this)
+        com.sourabh.jarvistube.data.SavedShorts.init(this)
         NewPipe.init(AppDownloader(client), AppSettings.localization(), AppSettings.contentCountry())
         Graph.player = PlayerController(this, client)
         Graph.study = StudyState(this)

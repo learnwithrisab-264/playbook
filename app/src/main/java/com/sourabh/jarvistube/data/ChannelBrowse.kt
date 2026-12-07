@@ -102,6 +102,25 @@ object ChannelBrowse {
         info to page(r)
     }
 
+    /**
+     * Does this channel post on Instagram too? Its links (the "and N more links" panel) name an
+     * Instagram page, or its description mentions Instagram.
+     */
+    suspend fun onInstagram(channelId: String): Boolean = withContext(Dispatchers.IO) {
+        val r = post(JSONObject().put("browseId", channelId))
+        val h = YoutubeComments.findObject(r) { it.has("pageHeaderViewModel") }?.optJSONObject("pageHeaderViewModel")
+            ?: return@withContext false
+        val desc = h.optJSONObject("description")?.optJSONObject("descriptionPreviewViewModel")
+            ?.optJSONObject("description")?.optString("content").orEmpty()
+        if (Regex("""instagram|\bIG\s*[:@]|\binsta\b""", RegexOption.IGNORE_CASE).containsMatchIn(desc)) return@withContext true
+        val token = YoutubeComments.findObject(h) { it.has("continuationCommand") }
+            ?.optJSONObject("continuationCommand")?.optString("token")?.takeIf { it.isNotBlank() } ?: return@withContext false
+        val about = post(JSONObject().put("continuation", token))
+        collect(about, "channelExternalLinkViewModel").any { v ->
+            v.optJSONObject("link")?.optString("content").orEmpty().contains("instagram.com", ignoreCase = true)
+        }
+    }
+
     /** First page of a tab (by its params). */
     suspend fun tab(channelId: String, params: String): ChannelTabPage = withContext(Dispatchers.IO) {
         page(post(JSONObject().put("browseId", channelId).put("params", params)))

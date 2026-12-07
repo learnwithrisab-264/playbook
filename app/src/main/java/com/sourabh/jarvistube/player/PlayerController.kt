@@ -594,10 +594,10 @@ class PlayerController(val app: Context, http: OkHttpClient) {
      * playback uses), so a swipe plays at once instead of showing a spinner.
      */
     fun preloadShort(video: VideoItem, info: StreamInfo) {
-        // Low data mode: nothing is downloaded ahead of time.
-        if (com.sourabh.jarvistube.AppSettings.lowData) return
+        // Shorts always start at once; in low data mode the bit loaded ahead is low quality (small).
         val default = com.sourabh.jarvistube.AppSettings.defaultQuality
-        val quality = if (default <= 0) autoHeight() else default
+        val quality = (if (default <= 0) autoHeight() else default)
+            .let { if (com.sourabh.jarvistube.AppSettings.lowData) minOf(it, 360) else it }
         val v = pickVideo(info, quality)
         val a = pickAudio(info)
         fun key(url: String, itag: Int, extra: String = ""): String {

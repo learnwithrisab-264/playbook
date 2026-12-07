@@ -7,6 +7,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.shadow
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -63,6 +65,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -93,10 +96,16 @@ class SidebarTab(val label: String, val icon: ImageVector, val selectedIcon: Ima
  */
 @Composable
 fun QuickPanelHost(vm: TubeViewModel) {
-    val hidden = vm.playerExpanded || vm.shortsViewer != null ||
-        androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 320 // picture-in-picture
+    // Always there (tabs, video page, music player, Shorts); only not in picture-in-picture.
+    val hidden = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 320
     if (hidden) { QuickPanel.open = false; return }
-    fun you(route: String) { QuickPanel.open = false; QuickPanel.youRoute = route; QuickPanel.goTab = "you" }
+    /** Leave what's open on top (Shorts, the music player, the video page) and go to a page of You. */
+    fun leaveOverlays() {
+        if (vm.shortsViewer != null) vm.closeShorts()
+        com.sourabh.jarvistube.ui.music.MusicUi.playerOpen = false
+        vm.playerExpanded = false
+    }
+    fun you(route: String) { QuickPanel.open = false; leaveOverlays(); QuickPanel.youRoute = route; QuickPanel.goTab = "you" }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // The handle: a soft bar on the left edge, where a thumb finds it.
@@ -122,7 +131,8 @@ fun QuickPanelHost(vm: TubeViewModel) {
         // Behind the sidebar: the app, blurred (by MainActivity) and dimmed a little.
         AnimatedVisibility(QuickPanel.open, enter = fadeIn(), exit = fadeOut()) {
             Box(
-                Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.20f))
+                // The app stays as it is behind the sidebar: no blur, no dimming (taps outside close it).
+                Modifier.fillMaxSize()
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { QuickPanel.open = false }
             )
         }
@@ -133,9 +143,17 @@ fun QuickPanelHost(vm: TubeViewModel) {
         ) {
             val cs = MaterialTheme.colorScheme
             Column(
+                // See-through, with a soft glow of the theme colour around it.
                 Modifier.fillMaxHeight().width(88.dp)
+                    .shadow(
+                        28.dp, RoundedCornerShape(topEnd = 26.dp, bottomEnd = 26.dp),
+                        ambientColor = cs.primary, spotColor = cs.primary
+                    )
                     .clip(RoundedCornerShape(topEnd = 26.dp, bottomEnd = 26.dp))
-                    .background(cs.surfaceContainerLow)
+                    .background(cs.surfaceContainerLow.compositeOver(cs.background).copy(alpha = 0.94f))
+                    .border(
+                        1.5.dp, cs.primary.copy(alpha = 0.55f), RoundedCornerShape(topEnd = 26.dp, bottomEnd = 26.dp)
+                    )
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                     .statusBarsPadding().navigationBarsPadding()
                     .verticalScroll(rememberScrollState())
@@ -143,7 +161,7 @@ fun QuickPanelHost(vm: TubeViewModel) {
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 // Shortcuts.
-                RailItem(Icons.Rounded.Search, "Search", false) { QuickPanel.open = false; vm.openSearch() }
+                RailItem(Icons.Rounded.Search, "Search", false) { QuickPanel.open = false; leaveOverlays(); vm.openSearch() }
                 RailItem(Icons.Rounded.Download, "Downloads", false) { you("downloads") }
                 RailItem(Icons.Rounded.History, "History", false) { you("main") }
                 RailItem(Icons.Rounded.School, "Saved", false) { you("study") }

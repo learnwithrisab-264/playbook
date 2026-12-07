@@ -472,8 +472,6 @@ private fun AppRoot(vm: TubeViewModel, inPip: Boolean) {
     Box(Modifier.fillMaxSize()) {
         if (!inPip) {
             Scaffold(
-                // The sidebar lies over the app; behind it, the app is softly blurred.
-                modifier = if (com.sourabh.jarvistube.ui.common.QuickPanel.open) Modifier.blur(14.dp) else Modifier,
                 containerColor = MaterialTheme.colorScheme.background,
                 contentWindowInsets = WindowInsets(0),
                 bottomBar = {
