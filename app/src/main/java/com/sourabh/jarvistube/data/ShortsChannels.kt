@@ -63,7 +63,29 @@ object ShortsChannels {
         save()
     }
 
-    suspend fun search(query: String): List<ChannelRef> = ChannelRepo.searchChannels(query)
+    suspend fun search(query: String): List<ChannelRef> = searchWithSubs(query).map { it.first }
+
+    /**
+     * Channels for the Add search: an exact name or @handle first, then the biggest audiences
+     * (with their subscriber counts), searched for your region.
+     */
+    suspend fun searchWithSubs(query: String): List<Pair<ChannelRef, Long>> {
+        val q = query.trim().removePrefix("@").lowercase()
+        val found = runCatching { searchChannelsIn(query.trim(), Locale("en", com.sourabh.jarvistube.AppSettings.region)) }
+            .getOrDefault(emptyList()).distinctBy { it.first.url }
+        fun squash(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
+        return found.sortedWith(compareByDescending<Pair<ChannelRef, Long>> { squash(it.first.name) == squash(q) }
+            .thenByDescending { squash(it.first.name).startsWith(squash(q)) }
+            .thenByDescending { it.second })
+    }
+
+    /** A channel's first page of Shorts, read on its own (the feed's place in each channel is left alone). */
+    private suspend fun firstPage(c: ChannelRef): List<VideoItem> {
+        val id = idOf(c) ?: return emptyList()
+        val params = shortsParams[id] ?: ChannelBrowse.header(id).first.tabs.firstOrNull { it.title == "Shorts" }?.params
+            ?.also { shortsParams[id] = it } ?: return emptyList()
+        return ChannelBrowse.tab(id, params).shorts
+    }
 
     /** The channel id (UC…) of a channel link, asking YouTube when the link is a @handle. */
     private suspend fun idOf(c: ChannelRef): String? =
@@ -91,17 +113,30 @@ object ShortsChannels {
      */
     suspend fun next(): List<VideoItem> = coroutineScope {
         val pages = chosen.toList().map { c -> async { runCatching { page(c) }.getOrDefault(emptyList()) } }.awaitAll()
-            .map { l -> l.sortedByDescending { it.views } }
+            // Per channel: Shorts you haven't seen first, best performing first; seen ones stay, later.
+            .map { l -> SeenVideos.unseenFirst(Feed.Shorts, l.sortedByDescending { it.views }) }
         val out = ArrayList<VideoItem>()
         var i = 0
         while (pages.any { i < it.size }) {
-            pages.forEach { l -> l.getOrNull(i)?.let(out::add) }
+            // Each round in a new order, so the feed doesn't follow a fixed pattern.
+            pages.shuffled().forEach { l -> l.getOrNull(i)?.let(out::add) }
             i++
         }
-        ContentFilter.filter(out.distinctBy { it.url })
+        val mixed = ContentFilter.filter(out.distinctBy { it.url }).toMutableList()
+        // Never two from the same channel in a row when another channel can go between.
+        for (k in 1 until mixed.size) {
+            if (mixed[k].channel == mixed[k - 1].channel) {
+                val j = (k + 1 until mixed.size).firstOrNull { mixed[it].channel != mixed[k - 1].channel } ?: continue
+                mixed.add(k, mixed.removeAt(j))
+            }
+        }
+        mixed
     }
 
     val hasMore: Boolean get() = chosen.any { cursors[it.url]?.done != true }
+
+    /** A fresh start (pull to refresh, opening the tab): every channel from its newest Short again. */
+    fun restart() = cursors.clear()
 
     // ---- Similar channels: same language and region, same subjects, real audiences ----
 
@@ -171,8 +206,7 @@ object ShortsChannels {
             val names = chosen.map { it.name.lowercase() }.toSet()
             val scored = HashMap<String, Pair<ChannelRef, Double>>()
             for (c in chosen.toList()) {
-                val titles = runCatching { page(c).map { it.title } }.getOrDefault(emptyList())
-                cursors.remove(c.url) // the feed starts this channel from the top again
+                val titles = runCatching { firstPage(c).map { it.title } }.getOrDefault(emptyList())
                 val loc = localeOf(titles)
                 val kws = keywords(titles, c.name, 8)
                 if (kws.isEmpty()) continue
@@ -191,8 +225,7 @@ object ShortsChannels {
                 coroutineScope {
                     candidates.map { (r, subs) ->
                         async {
-                            val theirs = runCatching { page(r).map { it.title } }.getOrDefault(emptyList())
-                            cursors.remove(r.url)
+                            val theirs = runCatching { firstPage(r).map { it.title } }.getOrDefault(emptyList())
                             if (theirs.size < 3 || !sameLanguage(loc, localeOf(theirs))) return@async null
                             val text = theirs.joinToString(" ").lowercase()
                             val overlap = kws.count { text.contains(it) }
@@ -200,7 +233,8 @@ object ShortsChannels {
                             // Only creators who post Reels on Instagram too.
                             val id = channelIdOf(r.url) ?: return@async null
                             if (!runCatching { ChannelBrowse.onInstagram(id) }.getOrDefault(false)) return@async null
-                            r to (overlap * 3.0 + (freq[r.url] ?: 0) * 2.0 + kotlin.math.log10(subs.toDouble()))
+                            // More subjects in common counts most.
+                            r to (overlap * 5.0 + (freq[r.url] ?: 0) * 2.0 + kotlin.math.log10(subs.toDouble()))
                         }
                     }.awaitAll().filterNotNull()
                 }.forEach { (r, score) ->
@@ -209,7 +243,8 @@ object ShortsChannels {
                 }
             }
             val fresh = scored.values.sortedByDescending { it.second }.map { it.first }.take(8)
-            if (fresh.isNotEmpty()) { similar.clear(); similar += fresh; save() }
+            // Only what passed every check (no old suggestions left behind).
+            similar.clear(); similar += fresh; save()
         } finally {
             similarLoading = false
         }

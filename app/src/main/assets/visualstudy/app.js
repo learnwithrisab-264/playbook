@@ -55,19 +55,60 @@ function renderExams() {
 function renderSubjects() {
   const exam = window.EXAMS[currentExam];
   const sid = subjectOf(currentExam);
-  $("#subjects").replaceChildren(...exam.subjects.map((s) => {
+  const tabs = [...exam.subjects.map((s) => [s.id, s.name]), ["__visual", "🎬 Visual"], ["__guide", "📌 Exam guide"]];
+  $("#subjects").replaceChildren(...tabs.map(([id, name]) => {
     const b = document.createElement("button");
     b.type = "button"; b.role = "tab";
-    b.className = "subject" + (s.id === sid ? " active" : "");
-    b.textContent = s.name;
-    b.onclick = () => { store.set("subj:" + currentExam, s.id); renderSubjects(); };
+    b.className = "subject" + (id === sid ? " active" : "");
+    b.textContent = name;
+    b.onclick = () => { store.set("subj:" + currentExam, id); renderSubjects(); };
     return b;
   }));
   renderTopics();
 }
 
+// Exam guide: what every aspirant of this exam should watch, beyond the syllabus.
+const GUIDE = [
+  ["Exam pattern & syllabus", "exam pattern and syllabus explained"],
+  ["Preparation strategy", "preparation strategy from zero"],
+  ["Previous year papers", "previous year paper analysis solutions"],
+  ["Toppers' approach", "topper strategy interview"],
+  ["Mock tests & analysis", "how to analyse mock tests"],
+  ["Time management", "time management strategy in exam"],
+  ["Last month revision", "last month revision plan"],
+];
+
+function renderSpecial(exam, sid) {
+  const out = [];
+  const head = document.createElement("div"); head.className = "area";
+  if (sid === "__guide") {
+    $("#progress").innerHTML = `<span>${esc(exam.name)} · Exam guide</span>`;
+    head.textContent = "Beyond the syllabus"; out.push(head);
+    GUIDE.forEach(([title, q], i) => {
+      const row = document.createElement("div"); row.className = "topic";
+      row.innerHTML = `<span class="num">${i + 1}</span><span class="txt"><span class="tt">${esc(title)}</span></span>`;
+      row.onclick = () => search(`${exam.name} ${q}`, { searchAs: `${exam.name} ${q}` });
+      out.push(row);
+    });
+  } else {
+    $("#progress").innerHTML = `<span>${esc(exam.name)} · Visual explanations</span><span>animated, every topic</span>`;
+    exam.subjects.forEach((s) => {
+      const h = document.createElement("div"); h.className = "area"; h.textContent = s.name; out.push(h);
+      s.topics.forEach((t, i) => {
+        const row = document.createElement("div"); row.className = "topic";
+        row.innerHTML = `<span class="num">🎬</span><span class="txt"><span class="tt">${esc(t.t)}</span></span>`;
+        row.onclick = () => search(t.t, { visual: true });
+        out.push(row);
+      });
+    });
+  }
+  $("#topics").replaceChildren(...out);
+}
+
 function renderTopics() {
   const exam = window.EXAMS[currentExam];
+  const sid = subjectOf(currentExam);
+  if (sid === "__visual" || sid === "__guide") { renderSpecial(exam, sid); return; }
   const subj = exam.subjects.find((s) => s.id === subjectOf(currentExam)) || exam.subjects[0];
   const done = new Set(store.get(doneKey(currentExam, subj.id), []));
   const n = subj.topics.length, d = subj.topics.filter((t) => done.has(t.t)).length;
@@ -95,7 +136,12 @@ function renderTopics() {
         renderTopics();
         return;
       }
-      search(t.t);
+      const exam = window.EXAMS[currentExam];
+      // CAT: the lessons for this topic from your planner's playlists, then a search.
+      const curated = (t.v || []).map(([id, title, channel, seconds]) => ({
+        id, title, channel, seconds, views: 0, thumb: `https://i.ytimg.com/vi/${id}/mqdefault.jpg`, reasons: ["From your planner"],
+      }));
+      search(t.t, { curated, searchAs: curated.length ? `${t.t} ${exam.name}` : undefined });
     };
     out.push(row);
   }
@@ -124,7 +170,7 @@ function setStatus(html, isError = false) {
   el.hidden = !html; el.innerHTML = html || ""; el.classList.toggle("error", isError);
 }
 
-async function search(q) {
+async function search(q, opts = {}) {
   q = q.trim();
   if (!q) return;
   $("#q").value = q;
@@ -142,8 +188,15 @@ async function search(q) {
   try {
     const t0 = performance.now();
     // The exam you study: CAT, NEET, GATE and UPSC search their own way; JEE keeps the visual search.
-    const exam = currentExam === "JEE" ? null : window.EXAMS?.[currentExam];
-    const res = await window.VisualEngine.find(q, length, exam);
+    // Visual explanations (any exam) use the animated search; JEE keeps it too.
+    const exam = (opts.visual || currentExam === "JEE") ? null : window.EXAMS?.[currentExam];
+    const res = await window.VisualEngine.find(opts.searchAs || q, length, exam)
+      .catch((e) => { if (opts.curated?.length) return { groups: [] }; throw e; });
+    if (opts.curated?.length) {
+      // Lessons from your planner's playlists come first; the search is the second tab.
+      if (res.groups[0]) res.groups[0].label = `More ${window.EXAMS?.[currentExam]?.name || ""} explanations`.replace("  ", " ");
+      res.groups.unshift({ key: "curated", label: "Planner playlists", results: opts.curated });
+    }
     if (!res.groups.length) throw new Error("No videos found — try rephrasing your doubt.");
     if (window.Learn) res.groups.forEach((g) => { g.results = window.Learn.personalise(g.results); });
     state = { query: q, groups: res.groups, concept: res.concept, subject: res.subject, g: 0, results: res.groups[0].results, index: 0 };
@@ -225,7 +278,10 @@ function renderTabs() {
     return b;
   }));
   const g = groups[state.g];
-  $("#listTitle").textContent = g ? (g.key === "solution" ? "Solutions to this question" : "More visual explanations") : "More visual explanations";
+  $("#listTitle").textContent = !g ? "More explanations"
+    : g.key === "solution" ? "Solutions to this question"
+    : g.key === "curated" ? "Lessons from your planner"
+    : "More explanations";
 }
 
 // fromTap: you chose this video (list, Play, Show another). Inside PlayBook a video never opens

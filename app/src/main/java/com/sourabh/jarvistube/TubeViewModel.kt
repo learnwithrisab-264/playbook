@@ -643,8 +643,10 @@ class TubeViewModel(app: Application) : AndroidViewModel(app) {
             accountShorts = null
             shortsJob = viewModelScope.launch {
                 shorts = shorts.copy(loading = true, error = null)
+                com.sourabh.jarvistube.data.ShortsChannels.restart()
                 val got = runCatching { com.sourabh.jarvistube.data.ShortsChannels.next() }.getOrDefault(emptyList())
-                val fresh = SeenVideos.unseen(Feed.Shorts, got).ifEmpty { got }
+                // Already mixed (your channels taking turns, unseen first): keep it as it is.
+                val fresh = got
                 shorts = if (fresh.isEmpty()) FeedState(error = "No Shorts from your channels right now. Pull down to try again.")
                     else FeedState(items = fresh)
                 if (fresh.isNotEmpty()) { saveShorts(); prepareFirstShorts() }

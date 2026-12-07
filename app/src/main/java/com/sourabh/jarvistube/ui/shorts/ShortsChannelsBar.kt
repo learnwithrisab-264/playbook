@@ -124,13 +124,13 @@ private fun AddChannelDialog(onAdd: (ChannelRef) -> Unit, onDismiss: () -> Unit)
     val scope = rememberCoroutineScope()
     var q by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
-    val found = remember { mutableStateListOf<ChannelRef>() }
+    val found = remember { mutableStateListOf<Pair<ChannelRef, Long>>() }
     fun go() {
         if (q.isBlank()) return
         busy = true
         scope.launch {
             found.clear()
-            found += runCatching { ShortsChannels.search(q.trim()) }.getOrDefault(emptyList()).take(12)
+            found += runCatching { ShortsChannels.searchWithSubs(q.trim()) }.getOrDefault(emptyList()).take(15)
             busy = false
         }
     }
@@ -152,7 +152,7 @@ private fun AddChannelDialog(onAdd: (ChannelRef) -> Unit, onDismiss: () -> Unit)
                     CircularProgressIndicator(Modifier.size(28.dp))
                 }
                 LazyColumn(Modifier.heightIn(max = 320.dp)) {
-                    items(found, key = { it.url }) { c ->
+                    items(found, key = { it.first.url }) { (c, subs) ->
                         val added = ShortsChannels.chosen.any { it.url == c.url }
                         Row(
                             Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
@@ -162,7 +162,13 @@ private fun AddChannelDialog(onAdd: (ChannelRef) -> Unit, onDismiss: () -> Unit)
                         ) {
                             Avatar(c.name, 36, c.avatar)
                             Spacer(Modifier.size(10.dp))
-                            Text(c.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                            Column(Modifier.weight(1f)) {
+                                Text(c.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (subs > 0) Text(
+                                    when { subs >= 1_000_000 -> "%.1fM".format(subs / 1e6); subs >= 1_000 -> "${subs / 1000}K"; else -> "$subs" } + " subscribers",
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                             Text(if (added) "Added" else "Add", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
                         }
                     }

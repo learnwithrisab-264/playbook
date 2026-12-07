@@ -120,8 +120,6 @@ fun ShortsViewerScreen(vm: TubeViewModel, viewer: ShortsViewer, ui: PlayerUi) {
     LaunchedEffect(pager.settledPage, items.size) {
         val page = pager.settledPage
         items.getOrNull(page)?.let(vm::playShort)
-        // The next Shorts follow this one (Shorts like it, right after it).
-        items.getOrNull(page)?.let(vm::shortsFollow)
         if (page >= items.size - 4) viewer.onMore()
     }
     // Ready the next three (details and the first moments of video) so a swipe starts at once.

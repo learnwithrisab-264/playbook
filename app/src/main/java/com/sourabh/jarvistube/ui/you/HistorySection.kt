@@ -164,10 +164,17 @@ fun LazyListScope.historySection(
                     )
                     val seen = remember(row.video.url) { com.sourabh.jarvistube.Graph.player.resumePositionMs(row.video.url) }
                     val total = row.video.durationSec * 1000L
-                    if (seen > 0 && total > 0) androidx.compose.foundation.layout.Box(
-                        Modifier.align(Alignment.BottomStart).fillMaxWidth((seen.toFloat() / total).coerceIn(0.05f, 1f)).height(3.dp)
-                            .background(MaterialTheme.colorScheme.primary)
-                    )
+                    // How much you watched: a clear bar (with the rest shown faintly), like YouTube's.
+                    if (seen > 0 && total > 0) {
+                        androidx.compose.foundation.layout.Box(
+                            Modifier.align(Alignment.BottomStart).fillMaxWidth().height(5.dp)
+                                .background(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.35f))
+                        )
+                        androidx.compose.foundation.layout.Box(
+                            Modifier.align(Alignment.BottomStart).fillMaxWidth((seen.toFloat() / total).coerceIn(0.05f, 1f)).height(5.dp)
+                                .background(MaterialTheme.colorScheme.primary)
+                        )
+                    }
                 }
                 Spacer(Modifier.size(12.dp))
                 Column(Modifier.weight(1f)) {

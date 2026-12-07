@@ -145,18 +145,19 @@ fun LibraryScreen(
             item { YouTopBar(lib, onSwitch = { accountSheet = true }, onOpenDownloads, onOpenSettings, onRefresh = onRefresh) }
             stickyHeader {
                 Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(horizontal = 12.dp, vertical = 8.dp)) {
-                    val segments = listOf("History", "YT History", "Playlists", "Subscriptions")
+                    // History, YT History and Playlists (Subscriptions is gone from You).
+                    val segments = listOf("History", "YT History", "Playlists")
+                    androidx.compose.runtime.LaunchedEffect(lib.tab) { if (lib.tab == LibTab.Channels) lib.selectTab(LibTab.History) }
                     val chosen = when {
                         lib.tab == LibTab.History && ytOnly -> 1
-                        lib.tab == LibTab.History -> 0
                         lib.tab == LibTab.Playlists -> 2
-                        else -> 3
+                        else -> 0
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.weight(1f)) {
                             Segmented(segments, chosen) { i ->
                                 ytOnly = i == 1
-                                lib.selectTab(listOf(LibTab.History, LibTab.History, LibTab.Playlists, LibTab.Channels)[i])
+                                lib.selectTab(listOf(LibTab.History, LibTab.History, LibTab.Playlists)[i])
                             }
                         }
                     }

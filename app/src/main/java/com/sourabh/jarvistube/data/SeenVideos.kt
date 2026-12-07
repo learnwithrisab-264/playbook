@@ -81,6 +81,12 @@ object SeenVideos {
 
     fun unseen(feed: Feed, items: List<VideoItem>): List<VideoItem> = items.filterNot(seenCheck(feed))
 
+    /** The same items, ones you haven't seen first (nothing dropped). */
+    fun unseenFirst(feed: Feed, items: List<VideoItem>): List<VideoItem> {
+        val seen = seenCheck(feed)
+        return items.sortedBy { if (seen(it)) 1 else 0 }
+    }
+
     fun pick(feed: Feed, items: List<VideoItem>, minFresh: Int): List<VideoItem> =
         freshFirst(items, minFresh, seenCheck(feed))
 }

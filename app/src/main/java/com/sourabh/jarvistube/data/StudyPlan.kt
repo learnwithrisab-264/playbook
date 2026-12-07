@@ -51,7 +51,9 @@ object StudyPlan {
         val next = items.mapNotNull { p ->
             when {
                 p.today && p.day != day && p.done -> { changed = true; null }
-                p.today && p.day != day -> { changed = true; p.copy(today = false, week = week) }
+                // Not watched yet: it stays in Today (carried over to the new day) until you
+                // watch it or take it out; it no longer slips into "This week" overnight.
+                p.today && p.day != day -> { changed = true; p.copy(day = day, week = week) }
                 !p.today && p.week != week && p.done -> { changed = true; null }
                 else -> p
             }

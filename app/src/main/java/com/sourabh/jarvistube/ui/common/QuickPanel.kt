@@ -186,7 +186,6 @@ fun QuickPanelHost(vm: TubeViewModel) {
                 RailItem(Icons.Rounded.Lightbulb, "Study tab\n" + if (VisualMode.tabShown) "On" else "Off", VisualMode.tabShown) {
                     VisualMode.showTab(!VisualMode.tabShown)
                 }
-                RailItem(Icons.Rounded.VideoLibrary, "Related\n" + if (vm.showRelated) "On" else "Off", vm.showRelated) { vm.showRelated = !vm.showRelated }
             }
         }
     }
