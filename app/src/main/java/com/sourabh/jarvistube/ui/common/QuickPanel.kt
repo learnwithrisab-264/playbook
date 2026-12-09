@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.shadow
 import androidx.compose.material.icons.rounded.Menu
@@ -105,9 +106,9 @@ fun QuickPanelHost(vm: TubeViewModel) {
     fun you(route: String) { QuickPanel.open = false; leaveOverlays(); QuickPanel.youRoute = route; QuickPanel.goTab = "you" }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        // The handle: a soft bar on the left edge, where a thumb finds it.
+        // The handle: a soft bar high on the left edge, where the phone's own sidebar handle sits.
         if (!QuickPanel.open) Box(
-            Modifier.align(Alignment.TopStart).offset(y = maxHeight * 0.32f).width(22.dp).height(110.dp)
+            Modifier.align(Alignment.TopStart).offset(y = maxHeight * 0.17f).width(22.dp).height(100.dp)
                 // This bit of the edge belongs to the handle: swiping it opens the sidebar, not "back".
                 .systemGestureExclusion()
                 .pointerInput(Unit) {
@@ -120,92 +121,125 @@ fun QuickPanelHost(vm: TubeViewModel) {
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { QuickPanel.open = true },
             contentAlignment = Alignment.CenterStart
         ) {
-            Box(Modifier.padding(start = 3.dp).width(5.dp).height(64.dp).clip(CircleShape)
-                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.30f)))
+            Box(Modifier.padding(start = 3.dp).width(5.dp).height(58.dp).clip(CircleShape)
+                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.32f)))
         }
 
         BackHandler(enabled = QuickPanel.open) { QuickPanel.open = false }
-        // Behind the sidebar: the app, blurred (by MainActivity) and dimmed a little.
+        // The app stays as it is behind the sidebar (no blur, no dimming); a tap outside closes it.
         AnimatedVisibility(QuickPanel.open, enter = fadeIn(), exit = fadeOut()) {
-            Box(
-                // The app stays as it is behind the sidebar: no blur, no dimming (taps outside close it).
-                Modifier.fillMaxSize()
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { QuickPanel.open = false }
-            )
+            Box(Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { QuickPanel.open = false })
         }
+        val maxCard = maxHeight * 0.82f
         AnimatedVisibility(
             QuickPanel.open,
-            enter = slideInHorizontally { -it } + fadeIn(),
-            exit = slideOutHorizontally { -it } + fadeOut()
+            enter = slideInHorizontally { -it },
+            exit = slideOutHorizontally { -it },
+            modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(start = 10.dp, top = 44.dp)
         ) {
             val cs = MaterialTheme.colorScheme
+            val shape = RoundedCornerShape(30.dp)
+            // A floating card like the phone's sidebar: see-through, with a glowing theme-coloured edge.
             Column(
-                // See-through, with a soft glow of the theme colour around it.
-                Modifier.fillMaxHeight().width(88.dp)
-                    .shadow(
-                        28.dp, RoundedCornerShape(topEnd = 26.dp, bottomEnd = 26.dp),
-                        ambientColor = cs.primary, spotColor = cs.primary
-                    )
-                    .clip(RoundedCornerShape(topEnd = 26.dp, bottomEnd = 26.dp))
-                    .background(cs.surfaceContainerLow.compositeOver(cs.background).copy(alpha = 0.94f))
-                    .border(
-                        1.5.dp, cs.primary.copy(alpha = 0.55f), RoundedCornerShape(topEnd = 26.dp, bottomEnd = 26.dp)
-                    )
+                Modifier.width(252.dp).heightIn(max = maxCard)
+                    // Glowing shadow in the theme colour; with it, the 95% surface shows the app softly
+                    // through (the look you picked).
+                    .shadow(30.dp, shape, ambientColor = cs.primary, spotColor = cs.primary)
+                    .clip(shape)
+                    // Built in sRGB (the theme's colours live in another colour space).
+                    .background(cs.surfaceContainerLow.convert(androidx.compose.ui.graphics.colorspace.ColorSpaces.Srgb).let {
+                        Color(it.red, it.green, it.blue, 0.95f)
+                    })
+                    .border(1.5.dp, androidx.compose.ui.graphics.Brush.linearGradient(listOf(cs.primary, cs.tertiary, cs.primary.copy(alpha = 0.4f))), shape)
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
-                    .statusBarsPadding().navigationBarsPadding()
                     .verticalScroll(rememberScrollState())
-                    .padding(vertical = 10.dp),
+                    .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Shortcuts.
-                RailItem(Icons.Rounded.Search, "Search", false) { QuickPanel.open = false; leaveOverlays(); vm.openSearch() }
-                RailItem(Icons.Rounded.Download, "Downloads", false) { you("downloads") }
-                RailItem(Icons.Rounded.History, "History", false) { you("main") }
-                RailItem(Icons.Rounded.School, "Saved", false) { you("study") }
-                RailItem(Icons.Rounded.Settings, "Settings", false) { you("settings") }
-                RailItem(Icons.AutoMirrored.Rounded.HelpOutline, "Help", false) { you("guide") }
+                Box(Modifier.width(36.dp).height(4.dp).clip(CircleShape).background(cs.onSurfaceVariant.copy(alpha = 0.35f)))
                 Spacer(Modifier.height(12.dp))
-                Box(Modifier.width(36.dp).height(1.dp).background(cs.outlineVariant))
+                WideTile(Icons.Rounded.Search, "Search", Color(0xFF1E88E5)) { QuickPanel.open = false; leaveOverlays(); vm.openSearch() }
+                Spacer(Modifier.height(8.dp))
+                WideTile(Icons.Rounded.Download, "Downloads", Color(0xFF43A047)) { you("downloads") }
                 Spacer(Modifier.height(12.dp))
-                // Switches: highlighted when on, a tap flips them.
-                RailItem(Icons.Rounded.DataSaverOn, "Low data\n" + if (AppSettings.lowData) "On" else "Off", AppSettings.lowData) {
-                    AppSettings.updateDataSaver(if (AppSettings.lowData) "off" else "on")
+                Box(Modifier.fillMaxWidth().height(1.dp).background(cs.outlineVariant.copy(alpha = 0.7f)))
+                Spacer(Modifier.height(6.dp))
+                GridRow {
+                    GridIcon(Icons.Rounded.History, "History", Color(0xFF00897B)) { you("main") }
+                    GridIcon(Icons.Rounded.School, "Saved", Color(0xFFEF6C00)) { you("study") }
                 }
-                RailItem(Icons.Rounded.Lightbulb, "Study mode\n" + if (VisualMode.locked) "Locked" else if (VisualMode.on) "On" else "Off", VisualMode.on) {
-                    if (!VisualMode.locked) VisualMode.switch(!VisualMode.on)
+                GridRow {
+                    GridIcon(Icons.Rounded.Settings, "Settings", Color(0xFF546E7A)) { you("settings") }
+                    GridIcon(Icons.AutoMirrored.Rounded.HelpOutline, "Help", Color(0xFF5E35B1)) { you("guide") }
                 }
-                RailItem(Icons.Rounded.PlayCircle, "Shorts tab\n" + if (AppSettings.showShorts) "On" else "Off", AppSettings.showShorts) {
-                    AppSettings.updateShowShorts(!AppSettings.showShorts)
+                Text("QUICK SWITCHES", style = MaterialTheme.typography.labelSmall, color = cs.primary, fontWeight = FontWeight.Bold,
+                    letterSpacing = androidx.compose.ui.unit.TextUnit(1.2f, androidx.compose.ui.unit.TextUnitType.Sp),
+                    modifier = Modifier.fillMaxWidth().padding(start = 6.dp, top = 10.dp, bottom = 2.dp))
+                // Switches: coloured when on, grey when off; a tap flips them.
+                GridRow {
+                    GridIcon(Icons.Rounded.DataSaverOn, "Low data", Color(0xFF0288D1), on = AppSettings.lowData) {
+                        AppSettings.updateDataSaver(if (AppSettings.lowData) "off" else "on")
+                    }
+                    GridIcon(Icons.Rounded.Lightbulb, if (VisualMode.locked) "Study mode · Locked" else "Study mode", Color(0xFFF9A825), on = VisualMode.on) {
+                        if (!VisualMode.locked) VisualMode.switch(!VisualMode.on)
+                    }
                 }
-                RailItem(Icons.Rounded.LibraryMusic, "Music tab\n" + if (AppSettings.showMusic) "On" else "Off", AppSettings.showMusic) {
-                    AppSettings.updateShowMusic(!AppSettings.showMusic)
+                GridRow {
+                    GridIcon(Icons.Rounded.PlayCircle, "Shorts tab", Color(0xFFE53935), on = AppSettings.showShorts) {
+                        AppSettings.updateShowShorts(!AppSettings.showShorts)
+                    }
+                    GridIcon(Icons.Rounded.LibraryMusic, "Music tab", Color(0xFF1DB954), on = AppSettings.showMusic) {
+                        AppSettings.updateShowMusic(!AppSettings.showMusic)
+                    }
                 }
-                RailItem(Icons.Rounded.Lightbulb, "Study tab\n" + if (VisualMode.tabShown) "On" else "Off", VisualMode.tabShown) {
-                    VisualMode.showTab(!VisualMode.tabShown)
+                GridRow {
+                    GridIcon(Icons.Rounded.Lightbulb, "Study tab", Color(0xFFD81B60), on = VisualMode.tabShown) {
+                        VisualMode.showTab(!VisualMode.tabShown)
+                    }
+                    Spacer(Modifier.width(104.dp))
                 }
             }
         }
     }
 }
 
-/** An icon with its name under it, highlighted when it's where you are (or switched on). */
 @Composable
-private fun RailItem(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
+private fun GridRow(content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceEvenly, content = content)
+}
+
+/** A wide tile: coloured icon square and a name, like the phone sidebar's top tiles. */
+@Composable
+private fun WideTile(icon: ImageVector, label: String, color: Color, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.7f))
+            .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(color), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = Color.White, modifier = Modifier.size(22.dp))
+        }
+        Spacer(Modifier.size(12.dp))
+        Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+/** A round, colourful icon with its name; a switch shows On / Off and is grey when off. */
+@Composable
+private fun GridIcon(icon: ImageVector, label: String, color: Color, on: Boolean? = null, onClick: () -> Unit) {
     val cs = MaterialTheme.colorScheme
+    val lit = on != false
     Column(
-        Modifier.width(88.dp).clickable(onClick = onClick).padding(vertical = 8.dp),
+        Modifier.width(104.dp).clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
-            Modifier.width(56.dp).height(32.dp).clip(RoundedCornerShape(16.dp))
-                .background(if (selected) cs.secondaryContainer else Color.Transparent),
+            Modifier.size(52.dp).clip(CircleShape).background(if (lit) color else cs.surfaceContainerHighest),
             contentAlignment = Alignment.Center
-        ) { Icon(icon, label, tint = if (selected) cs.onSecondaryContainer else cs.onSurfaceVariant, modifier = Modifier.size(24.dp)) }
-        Text(
-            label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 2,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            color = if (selected) cs.onSurface else cs.onSurfaceVariant,
-            modifier = Modifier.padding(top = 4.dp, start = 4.dp, end = 4.dp)
-        )
+        ) { Icon(icon, label, tint = if (lit) Color.White else cs.onSurfaceVariant, modifier = Modifier.size(26.dp)) }
+        Spacer(Modifier.height(5.dp))
+        Text(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 2)
+        if (on != null) Text(if (on) "On" else "Off", style = MaterialTheme.typography.labelSmall,
+            color = if (on) color else cs.onSurfaceVariant, fontWeight = FontWeight.Bold)
     }
 }
