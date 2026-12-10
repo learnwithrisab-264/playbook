@@ -497,9 +497,16 @@ class PlayerController(val app: Context, http: OkHttpClient) {
         (resume.getLong(resumeKey(url), 0L).takeIf { it > 0 } ?: resume.getLong(url, 0L)).takeIf { it > 10_000 } ?: 0L
 
     fun updateAudioOnly(on: Boolean) {
+        if (audioOnly == on) return
         audioOnly = on
         prefs.edit().putBoolean("audioOnly", on).apply()
         applyAudioOnly()
+        // The playing video switches between sound only and sound with picture, where it is.
+        val cur = _now.value
+        val info = cur?.info
+        if (cur != null && info != null && !musicMode && preparedUrl == cur.video.url) {
+            runCatching { prepare(info, cur.video, cur.quality, player.currentPosition) }
+        }
     }
 
     /** With the video track disabled ExoPlayer stops downloading the separate video stream. */
@@ -804,7 +811,9 @@ class PlayerController(val app: Context, http: OkHttpClient) {
             parts.add(HlsMediaSource.Factory(dataSource).createMediaSource(item(hls)))
         } else {
             val audio = pickAudio(info, _now.value?.audioTrackId)
-            val video0 = pickVideo(info, quality)
+            // Songs and "Audio only": the sound alone. The picture's stream isn't even opened.
+            val soundOnly = (musicMode || audioOnly) && audio != null
+            val video0 = if (soundOnly) null else pickVideo(info, quality)
             playingHeight = video0?.let { qualityOf(it) } ?: 0
             when {
                 video0 != null && video0.isVideoOnly && audio != null -> {
@@ -888,7 +897,17 @@ class PlayerController(val app: Context, http: OkHttpClient) {
         fun drc(a: AudioStream) = a.content.contains("drc", ignoreCase = true) || a.itag in setOf(250 + 1000, 251 + 1000)
         val normal = pool.filterNot(::drc).ifEmpty { pool }
         if (m4aOnly) return (normal.filter { it.format == MediaFormat.M4A }.ifEmpty { normal }).maxByOrNull { it.averageBitrate }
-        return normal.maxWithOrNull(compareBy<AudioStream>({ it.averageBitrate.takeIf { b -> b > 0 } ?: it.bitrate }, { if (it.format == MediaFormat.WEBMA_OPUS) 1 else 0 }))
+        fun kbps(a: AudioStream) = (a.averageBitrate.takeIf { b -> b > 0 } ?: a.bitrate) / 1000
+        val order = compareBy<AudioStream>({ kbps(it) }, { if (it.format == MediaFormat.WEBMA_OPUS) 1 else 0 })
+        // On mobile data or in low data mode: YouTube's ~70 kbps Opus, as the YouTube app uses
+        // there (it sounds close to Spotify's 96 kbps "Normal" and uses less data than either).
+        // On Wi-Fi: the best there is.
+        val saving = com.sourabh.jarvistube.AppSettings.lowData || com.sourabh.jarvistube.AppSettings.onMobileData
+        if (saving) {
+            val known = normal.filter { kbps(it) > 0 }
+            return known.filter { kbps(it) <= 80 }.maxWithOrNull(order) ?: known.minWithOrNull(order) ?: normal.firstOrNull()
+        }
+        return normal.maxWithOrNull(order)
     }
 
     /** Distinct audio languages the video offers, original first. Empty when there's only one. */

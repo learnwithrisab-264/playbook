@@ -135,6 +135,13 @@ fun MusicScreen(bottomPadding: Dp) {
         }
     }
     val mixes = remember(Music.recent.firstOrNull()?.url, Music.recent.size, openedAt) { MusicForYou.localMixes(openedAt) }
+    // The mixes load in the background while you look, so tapping one opens it at once.
+    LaunchedEffect(mixes) {
+        if (mixes.isNotEmpty() && !com.sourabh.jarvistube.AppSettings.lowData && !com.sourabh.jarvistube.AppSettings.onMobileData) {
+            kotlinx.coroutines.delay(1200)
+            MusicForYou.prefetchMixes(mixes)
+        }
+    }
 
     fun play(song: VideoItem, all: List<VideoItem>, source: String) = playSong(context, song, all, source)
 
@@ -149,8 +156,12 @@ fun MusicScreen(bottomPadding: Dp) {
         return
     }
 
+    // Music home keeps its own place: back from a playlist returns to where you were.
+    val homeState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val listState = remember(list) { androidx.compose.foundation.lazy.LazyListState() }
     LazyColumn(
         Modifier.fillMaxSize().statusBarsPadding().imePadding(),
+        state = if (list == null) homeState else listState,
         contentPadding = PaddingValues(bottom = bottomPadding + 16.dp)
     ) {
         val l = list

@@ -111,17 +111,28 @@ fun shimmerBrush(): Brush {
 
 private val BIG_THUMB = Regex("/(maxresdefault|sddefault|hq720|hqdefault|hq2|frame0)[^/]*[.](jpg|webp)")
 
+private val YT_JPG = Regex("""i\.ytimg\.com/vi/([^/]+)/([a-z0-9_]+)\.jpg(\?.*)?$""")
+
 @Composable
 fun Thumb(url: String?, modifier: Modifier = Modifier) {
     // Low data mode: YouTube's small picture of the video (about a tenth of the size of the HD one).
     val low = com.sourabh.jarvistube.AppSettings.lowData
-    val src = androidx.compose.runtime.remember(url, low) {
-        if (url != null && low && url.contains("i.ytimg.com/vi/")) url.replace(BIG_THUMB, "/mqdefault.jpg").substringBefore("?") else url
+    // YouTube's WebP copy of the same picture: about half the data of the JPG (what the YouTube
+    // app loads). If a video has no WebP copy, the JPG is used.
+    var webpFailed by androidx.compose.runtime.remember(url) { androidx.compose.runtime.mutableStateOf(false) }
+    val src = androidx.compose.runtime.remember(url, low, webpFailed) {
+        val small = if (url != null && low && url.contains("i.ytimg.com/vi/")) url.replace(BIG_THUMB, "/mqdefault.jpg").substringBefore("?") else url
+        if (small != null && !webpFailed) YT_JPG.find(small)?.let { m -> "https://i.ytimg.com/vi_webp/${m.groupValues[1]}/${m.groupValues[2]}.webp" } ?: small
+        else small
     }
+    val context = LocalContext.current
+    // Built once per picture, not again on every redraw while scrolling.
+    val request = androidx.compose.runtime.remember(src) { ImageRequest.Builder(context).data(src).crossfade(true).build() }
     AsyncImage(
-        model = ImageRequest.Builder(LocalContext.current).data(src).crossfade(true).build(),
+        model = request,
         contentDescription = null,
         contentScale = ContentScale.Crop,
+        onError = { if (src?.contains("/vi_webp/") == true) webpFailed = true },
         modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant)
     )
 }

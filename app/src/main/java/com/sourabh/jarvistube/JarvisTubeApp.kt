@@ -13,7 +13,16 @@ object Graph {
     lateinit var study: StudyState
 }
 
-class JarvisTubeApp : Application() {
+class JarvisTubeApp : Application(), coil3.SingletonImageLoader.Factory {
+    /**
+     * Thumbnails use the app's own network client: one shared connection pool with the videos,
+     * and its IPv4-first lookup (a black-holed IPv6 route otherwise stalls each new image host).
+     */
+    override fun newImageLoader(context: coil3.PlatformContext): coil3.ImageLoader =
+        coil3.ImageLoader.Builder(context)
+            .components { add(coil3.network.okhttp.OkHttpNetworkFetcherFactory(callFactory = { Graph.http })) }
+            .build()
+
     override fun onCreate() {
         super.onCreate()
         val client = OkHttpClient.Builder()

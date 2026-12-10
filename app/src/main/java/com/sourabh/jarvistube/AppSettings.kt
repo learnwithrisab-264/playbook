@@ -197,6 +197,8 @@ object AppSettings {
     }
     /** On a metered (mobile) connection now; kept up to date by a network callback, not asked per frame. */
     private var metered by mutableStateOf(false)
+    /** On mobile data (or another metered connection) right now. */
+    val onMobileData: Boolean get() = metered
     /** Low data mode in effect now: always "on", or "auto" while on a metered (mobile) connection. */
     val lowData: Boolean
         get() = when (dataSaver) {

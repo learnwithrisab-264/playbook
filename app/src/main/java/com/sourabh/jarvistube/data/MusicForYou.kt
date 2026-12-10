@@ -8,6 +8,8 @@ import androidx.compose.runtime.setValue
 import com.sourabh.jarvistube.Graph
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.async
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -161,8 +163,26 @@ object MusicForYou {
     private fun mainArtist(v: VideoItem) = v.channel.split(",", "&", " x ", " feat", " ft.").first().trim()
 
     /** Mixes from what you played here: your top artists, On repeat, and a radio of your latest song. */
+    /** Each mix's songs, loaded once per visit (see [prefetchMixes]): opening a mix is instant. */
+    private val mixSongs = HashMap<String, kotlinx.coroutines.Deferred<List<VideoItem>>>()
+    private val mixScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
+
+    private fun memo(key: String, block: suspend () -> List<VideoItem>): suspend () -> List<VideoItem> = {
+        val d = synchronized(mixSongs) { mixSongs.getOrPut(key) { mixScope.async { block() } } }
+        try { d.await() } catch (e: Exception) {
+            synchronized(mixSongs) { if (mixSongs[key] === d) mixSongs.remove(key) } // a failed load is tried again
+            throw e
+        }
+    }
+
+    /** Starts loading the first mixes in the background, so they open at once when tapped. */
+    fun prefetchMixes(mixes: List<LocalMix>) {
+        mixes.take(4).forEach { m -> mixScope.launch { runCatching { m.load() } } }
+    }
+
     fun localMixes(seed: Long = System.currentTimeMillis()): List<LocalMix> {
         if (plays.isEmpty()) return emptyList()
+        synchronized(mixSongs) { mixSongs.keys.removeAll { !it.startsWith("$seed:") } }
         // A new seed every time the tab opens: other artists, another song to start from, new order.
         val rnd = kotlin.random.Random(seed)
         val songs = plays.values.toList().asReversed() // most recent first
@@ -181,28 +201,34 @@ object MusicForYou {
             out += LocalMix(
                 "Daily Mix ${i + 1}",
                 (listOf(artist) + others).joinToString(", ") + " and more",
-                top.thumb
-            ) {
-                // The artist's radio (songs like theirs) mixed with more of their own songs.
-                val radio = runCatching { radio(top) }.getOrDefault(emptyList())
-                val own = runCatching { Music.songs("$artist songs") }.getOrDefault(emptyList())
-                fresh(interleave(radio, own)).take(50)
-            }
+                top.thumb,
+                memo("$seed:mix:$artist") {
+                    // The artist's radio (songs like theirs) mixed with more of their own songs,
+                    // both asked for at the same time.
+                    kotlinx.coroutines.coroutineScope {
+                        val radio = async { runCatching { radio(top) }.getOrDefault(emptyList()) }
+                        val own = async { runCatching { Music.songs("$artist songs") }.getOrDefault(emptyList()) }
+                        fresh(interleave(radio.await(), own.await())).take(50)
+                    }
+                }
+            )
         }
         val repeat = songs.filter { it.first >= 2 }.sortedByDescending { it.first }.map { it.second }
         if (repeat.size >= 3) out += LocalMix("On repeat", "Songs you play again and again", repeat.first().thumb) { repeat }
         // "Because you listened to …": one of your last 15 songs, a different one each visit.
         songs.take(15).randomOrNull(rnd)?.second?.let { last ->
-            out += LocalMix("Because you listened to ${last.title.substringBefore(" (")}", "Songs like it", last.thumb) {
+            out += LocalMix("Because you listened to ${last.title.substringBefore(" (")}", "Songs like it", last.thumb, memo("$seed:because:${last.url}") {
                 fresh(radio(last))
-            }
+            })
         }
         // Fresh finds: radios of two of your songs, only songs you have never played here.
         val seeds = songs.take(30).shuffled(rnd).take(2).map { it.second }
-        if (seeds.isNotEmpty()) out += LocalMix("Fresh finds", "New songs picked for you today", seeds.first().thumb) {
-            val all = seeds.flatMap { s -> runCatching { radio(s) }.getOrDefault(emptyList()) }
+        if (seeds.isNotEmpty()) out += LocalMix("Fresh finds", "New songs picked for you today", seeds.first().thumb, memo("$seed:fresh:" + seeds.joinToString { it.url }) {
+            val all = kotlinx.coroutines.coroutineScope {
+                seeds.map { s -> async { runCatching { radio(s) }.getOrDefault(emptyList()) } }.flatMap { it.await() }
+            }
             all.distinctBy { it.url }.filter { it.url !in played }.shuffled(rnd).take(40)
-        }
+        })
         return out
     }
 

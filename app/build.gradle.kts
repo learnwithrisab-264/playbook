@@ -23,8 +23,13 @@ android {
         release {
             // Personal-use build: signed with the debug key so it installs directly.
             signingConfig = signingConfigs.getByName("debug")
+            // R8 on: Compose runs much faster optimized (smoother scrolling, quicker screens) and
+            // the app is far smaller. app/proguard-rules.pro keeps what works by reflection.
             optimization {
-                enable = false
+                enable = true
+                keepRules {
+                    files.add(project.file("proguard-rules.pro"))
+                }
             }
         }
         // Release build that installs next to the real app (own package, data and study
