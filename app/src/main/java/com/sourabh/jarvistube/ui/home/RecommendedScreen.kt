@@ -45,10 +45,8 @@ fun RecommendedScreen(
     val feed = vm.recommended
     var pickTopics by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     if (pickTopics) com.sourabh.jarvistube.ui.you.TopicsDialog(vm, onDismiss = { pickTopics = false })
-    // Re-applied on screen so turning the filter on (or a lock forcing it) hides items already loaded.
-    val filterOn = Graph.study.entertainmentBlocked
     // Last check before the list is drawn: no Shorts here, whichever source the videos came from.
-    val shown = remember(feed, filterOn) {
+    val shown = remember(feed) {
         feed.copy(items = com.sourabh.jarvistube.data.ContentFilter.filter(feed.items).filterNot { it.isShort || it.durationSec in 1L..60L })
     }
 
@@ -80,8 +78,7 @@ fun RecommendedScreen(
                 onRetry = vm::loadRecommended,
                 onPlay = vm::play,
                 emptyTitle = "Nothing to show",
-                emptyBody = if (filterOn) "Recommended videos that look like entertainment are filtered out. Pull down to refresh."
-                else "No recommendations right now. Pull down to refresh."
+                emptyBody = "No recommendations right now. Pull down to refresh."
             )
         }
         TrackSeen(listState, com.sourabh.jarvistube.data.Feed.Recommended)

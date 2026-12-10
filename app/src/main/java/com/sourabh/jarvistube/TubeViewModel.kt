@@ -147,8 +147,7 @@ class TubeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun play(video: VideoItem) {
-        (com.sourabh.jarvistube.data.ContentFilter.blockReason(null, video.channel, video.title, video.url)
-            ?: Graph.study.blockReason(video))?.let {
+        Graph.study.blockReason(video)?.let {
             Toast.makeText(getApplication(), it, Toast.LENGTH_LONG).show()
             return
         }
@@ -505,7 +504,7 @@ class TubeViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The same checks as play(), without opening the normal player. */
     fun playShort(video: VideoItem) {
-        val reason = ContentFilter.blockReason(null, video.channel, video.title, video.url) ?: Graph.study.blockReason(video)
+        val reason = Graph.study.blockReason(video)
         if (reason != null) Toast.makeText(getApplication(), reason, Toast.LENGTH_LONG).show()
         else {
             SeenVideos.mark(Feed.Shorts, listOf(video.url))
@@ -730,7 +729,7 @@ class TubeViewModel(app: Application) : AndroidViewModel(app) {
     fun updateSuggestions(text: String) {
         suggestJob?.cancel()
         quickJob?.cancel()
-        if (text.isBlank() || ContentFilter.isSuggestiveOrBlocked(text)) {
+        if (text.isBlank()) {
             suggestions.clear()
             quickVideos = emptyList()
             return
@@ -743,7 +742,7 @@ class TubeViewModel(app: Application) : AndroidViewModel(app) {
                 }.getOrDefault(emptyList())
             }
             suggestions.clear()
-            suggestions.addAll(list.filterNot { ContentFilter.isSuggestiveOrBlocked(it) }.distinct().take(10))
+            suggestions.addAll(list.distinct().take(10))
         }
         // Once you pause typing: the top videos, so one tap plays the right one.
         val suggesting = suggestJob
@@ -785,7 +784,7 @@ class TubeViewModel(app: Application) : AndroidViewModel(app) {
     fun submitSearch(q: String = query) {
         val rawText = q.trim()
         if (rawText.isEmpty()) return
-        val text = ContentFilter.sanitizeQuery(rawText)
+        val text = rawText
         query = rawText
         submittedQuery = rawText
         recents.remove(rawText)

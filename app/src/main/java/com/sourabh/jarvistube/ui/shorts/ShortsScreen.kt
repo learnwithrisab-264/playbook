@@ -239,7 +239,7 @@ fun ShortsScreen(vm: TubeViewModel, state: LazyGridState, bottomPadding: Dp, onP
                 feed, state, bottomPadding,
                 onRetry = vm::loadShorts, onMore = vm::loadMoreShorts,
                 onPlay = { v -> vm.openShorts({ vm.shorts.items }, v, vm::loadMoreShorts) },
-                emptyBody = "With the entertainment filter on, only learning Shorts show here. Pull down to refresh.",
+                emptyBody = "No Shorts right now. Pull down to refresh.",
                 modifier = Modifier.fillMaxSize().padding(top = 4.dp),
                 // Your channels on top; then six picks. Pull down for six new ones; the viewer never ends.
                 header = {

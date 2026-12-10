@@ -61,6 +61,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -87,6 +88,7 @@ fun MusicScreen(bottomPadding: Dp) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
+    var searchFocused by remember { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var list by remember { mutableStateOf<SongList?>(null) }
 
@@ -168,12 +170,20 @@ fun MusicScreen(bottomPadding: Dp) {
                         if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Rounded.Close, "Clear") }
                     },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { if (query.isNotBlank()) { focus.clearFocus(); searching = query.trim() } }),
+                    keyboardActions = KeyboardActions(onSearch = { if (query.isNotBlank()) { focus.clearFocus(); com.sourabh.jarvistube.data.YtMusic.remember(query); searching = query.trim() } }),
                     shape = RoundedCornerShape(10.dp),
                     colors = TextFieldDefaults.colors(
                         focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent
                     ),
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                        .onFocusChanged { searchFocused = it.isFocused }
+                )
+            }
+            if (searchFocused || query.isNotBlank()) item {
+                MusicSuggestions(
+                    query,
+                    onSearch = { t -> focus.clearFocus(); query = t; com.sourabh.jarvistube.data.YtMusic.remember(t); searching = t },
+                    onPlay = { s, all -> focus.clearFocus(); play(s, all, "“${query.trim()}”") }
                 )
             }
             item { SectionTitle("Your library") }

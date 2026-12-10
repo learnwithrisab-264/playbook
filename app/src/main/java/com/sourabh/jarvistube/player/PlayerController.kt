@@ -293,21 +293,40 @@ class PlayerController(val app: Context, http: OkHttpClient) {
             queues[queueOwner] = queue.toList()
             queueOwner = key
             queue.clear()
+            addedByYou.clear()
             queue.addAll(queues[key].orEmpty())
             history.clear()
         }
     }
 
+    /** Songs and videos you added yourself; they wait at the front of the queue, before a playlist's. */
+    private val addedByYou = HashSet<String>()
+
+    /** How many items at the front of the queue are ones you added. */
+    private fun yoursAtFront() = queue.indexOfFirst { it.url !in addedByYou }.let { if (it < 0) queue.size else it }
+
+    /**
+     * "Add to queue": plays after what is playing and after what you queued before, ahead of the
+     * rest of the playlist or mix (moving it up if that list already has it).
+     */
     fun enqueue(video: VideoItem) {
-        if (queue.none { it.url == video.url } && _now.value?.video?.url != video.url) queue.add(video)
+        if (_now.value?.video?.url == video.url || video.url in addedByYou && queue.any { it.url == video.url }) return
+        queue.removeAll { it.url == video.url }
+        val at = yoursAtFront()
+        addedByYou += video.url
+        queue.add(at, video)
     }
 
-    fun enqueueAll(videos: List<VideoItem>) = videos.forEach(::enqueue)
+    /** A playlist's or mix's songs: they go at the end, after what you queued. */
+    fun enqueueAll(videos: List<VideoItem>) = videos.forEach { v ->
+        if (queue.none { it.url == v.url } && _now.value?.video?.url != v.url) queue.add(v)
+    }
 
-    /** "Play next": puts [video] at the front of the queue (moving it there if already queued). */
+    /** "Play next": puts [video] at the very front of the queue (moving it there if already queued). */
     fun playNextUp(video: VideoItem) {
         if (_now.value?.video?.url == video.url) return
         queue.removeAll { it.url == video.url }
+        addedByYou += video.url
         queue.add(0, video)
     }
 
@@ -321,19 +340,20 @@ class PlayerController(val app: Context, http: OkHttpClient) {
         queue.add(to, queue.removeAt(from))
     }
 
-    fun clearQueue() = queue.clear()
+    fun clearQueue() { queue.clear(); addedByYou.clear() }
 
     /**
-     * The same gate as tapping a video (TubeViewModel.play): content filter, then study session /
-     * lock / break / daily free-time limit. Null = allowed.
+     * The same gate as tapping a video (TubeViewModel.play): study session / lock / break /
+     * daily free-time limit. Null = allowed.
      */
     private fun blockReason(v: VideoItem): String? =
-        com.sourabh.jarvistube.data.ContentFilter.blockReason(null, v.channel, v.title, v.url) ?: Graph.study.blockReason(v)
+        Graph.study.blockReason(v)
 
     /** Plays the next allowed item in the queue. Returns false if nothing was played. */
     fun playNext(): Boolean {
         while (queue.isNotEmpty()) {
             val next = queue.removeAt(0)
+            addedByYou.remove(next.url)
             if (blockReason(next) == null) {
                 play(next)
                 return true
@@ -504,7 +524,11 @@ class PlayerController(val app: Context, http: OkHttpClient) {
             musicMode = true
             applyAudioOnly()
         }
+        // What you queued yourself stays on top, whatever playlist you start; the old list goes.
+        val yours = queue.take(yoursAtFront()).filter { it.url != song.url }
         queue.clear()
+        addedByYou.retainAll(yours.map { it.url }.toSet())
+        queue.addAll(yours)
         enqueueAll(upNext.filter { it.url != song.url })
         // Tapping the song that's already loaded starts it again, like Spotify (not mid-song).
         if (_now.value?.video?.url == song.url) player.seekTo(0)
@@ -519,13 +543,16 @@ class PlayerController(val app: Context, http: OkHttpClient) {
         musicMode = false
         // The songs' Up next belongs to the Music tab: a video starts with an empty queue.
         queue.clear()
+        addedByYou.clear()
         history.clear()
         applyAudioOnly()
     }
 
     /** Shuffles what's up next. */
     fun shuffleQueue() {
-        val mixed = queue.shuffled()
+        // What you queued yourself stays first, in your order.
+        val n = yoursAtFront()
+        val mixed = queue.take(n) + queue.drop(n).shuffled()
         queue.clear()
         queue.addAll(mixed)
     }
@@ -708,15 +735,6 @@ class PlayerController(val app: Context, http: OkHttpClient) {
     private suspend fun resolve(video: VideoItem, startMs: Long) {
         try {
             val info = Repo.streamInfo(video.url)
-            // Second filter layer: YouTube's own category, known only now.
-            com.sourabh.jarvistube.data.ContentFilter.blockReason(
-                info.category, info.uploaderName.orEmpty(), info.name.orEmpty(), video.url
-            )?.let { reason ->
-                player.stop()
-                preparedUrl = null
-                _now.update { it?.copy(info = info, loading = false, error = reason) }
-                return
-            }
             // Saved here, for every video that really starts, with its full title and channel.
             // Songs from the Music tab never go into History (the Music tab has Recently played).
             if (!musicMode) com.sourabh.jarvistube.data.WatchHistory.add(

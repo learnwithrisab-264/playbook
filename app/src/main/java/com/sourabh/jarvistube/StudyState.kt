@@ -115,10 +115,6 @@ class StudyState(context: Context) {
     /** date -> focused seconds, last 14 days. */
     val history = androidx.compose.runtime.mutableStateMapOf<String, Int>()
 
-    // The music/film/entertainment filter applies only while a focus session or a lock runs.
-    // (There is no free-time switch or filter lock any more.)
-    val entertainmentBlocked: Boolean get() = active || lockActive
-
 
     private fun loadHistory() {
         history.clear()

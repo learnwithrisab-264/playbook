@@ -81,7 +81,7 @@ internal fun LazyListScope.feedItems(
     onRetry: () -> Unit,
     onPlay: (VideoItem) -> Unit,
     emptyTitle: String = "No study videos here",
-    emptyBody: String = "PlayBook only shows learning content. Music, films and entertainment are filtered out."
+    emptyBody: String = "Nothing here right now. Pull down to refresh."
 ) {
     when {
         feed.loading && feed.items.isEmpty() -> items(4) { VideoCardSkeleton() }

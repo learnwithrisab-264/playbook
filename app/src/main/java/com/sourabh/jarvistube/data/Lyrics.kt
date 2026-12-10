@@ -26,10 +26,30 @@ object LyricsRepo {
      */
     suspend fun forSong(song: VideoItem, lengthSec: Long = song.durationSec): Lyrics? {
         if (cache.containsKey(song.url)) return cache[song.url]
-        val found = withContext(Dispatchers.IO) { runCatching { load(song, lengthSec) }.getOrNull() }
+        val found = withContext(Dispatchers.IO) { best(song, lengthSec) }
         cache[song.url] = found
         return found
     }
+
+    /**
+     * The best lyrics from two places: LRCLIB, and YouTube Music's own lyrics for this exact song.
+     * Timed beats untimed; on a tie, lines in English letters beat Hindi/Punjabi script (LRCLIB's
+     * often are), and YouTube Music's (made for this very song) beat LRCLIB's.
+     */
+    private fun best(song: VideoItem, lengthSec: Long): Lyrics? {
+        val lrc = runCatching { load(song, lengthSec) }.getOrNull()
+        if (lrc?.synced == true && !nativeScript(lrc)) return lrc
+        val id = SponsorBlock.videoId(song.url)
+        val ytm = id?.let { runCatching { YtMusic.lyrics(it, lengthSec) }.getOrNull() }
+        return when {
+            ytm?.synced == true -> ytm
+            lrc?.synced == true -> lrc
+            ytm != null && lrc != null && nativeScript(ytm) && !nativeScript(lrc) -> lrc
+            else -> ytm ?: lrc
+        }
+    }
+
+    private fun nativeScript(l: Lyrics) = l.lines.any { line -> line.text.any { it.code in 0x0900..0x0DFF } }
 
     private class Hit(val id: Long, val track: String, val artist: String, val duration: Double, val synced: String?, val plain: String?)
 
@@ -76,9 +96,8 @@ object LyricsRepo {
         ).first()
         // Timings from another version (a different length) would drift: those show untimed.
         val timed = fits(best) && (lengthSec <= 0 || diff(best) <= 8)
-        // Only lyrics we can stand behind: timed, and checked against this song's length.
-        // Anything less (untimed, or another version) shows nothing: wrong lyrics are worse.
-        if (!timed || lengthSec <= 0) return null
+        // Untimed lyrics only when this is surely the song: its length matches too.
+        if (!timed && (lengthSec <= 0 || diff(best) > 8)) return null
         val lines = if (timed) parseLrc(best.synced!!)
         else (best.plain ?: best.synced?.let { lrc -> parseLrc(lrc).joinToString("\n") { it.text } })
             ?.lines()?.map { it.trim() }?.filter { it.isNotEmpty() }?.map { LyricLine(-1, it) }

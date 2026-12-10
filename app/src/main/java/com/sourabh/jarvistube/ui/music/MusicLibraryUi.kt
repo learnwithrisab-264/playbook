@@ -78,8 +78,7 @@ import kotlinx.coroutines.launch
 
 /** Plays [song] in the Music tab with the rest of [all] after it, after the usual checks. */
 internal fun playSong(context: Context, song: VideoItem, all: List<VideoItem>, source: String) {
-    val reason = com.sourabh.jarvistube.data.ContentFilter.blockReason(null, song.channel, song.title, song.url)
-        ?: Graph.study.blockReason(song)
+    val reason = Graph.study.blockReason(song)
     if (reason != null) {
         Toast.makeText(context, reason, Toast.LENGTH_LONG).show()
         return

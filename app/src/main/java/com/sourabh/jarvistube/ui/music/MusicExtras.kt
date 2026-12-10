@@ -31,6 +31,9 @@ import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -195,6 +198,63 @@ private fun SleepTimerDialog(onDismiss: () -> Unit) {
 }
 
 // ---------------------------------------------------------------- Search
+
+/**
+ * Under the Music search box, like Spotify's and YouTube Music's: while you type, the songs you
+ * probably mean (one tap plays), the artist, and fixed spellings; with an empty box, your recent
+ * searches.
+ */
+@Composable
+internal fun MusicSuggestions(query: String, onSearch: (String) -> Unit, onPlay: (VideoItem, List<VideoItem>) -> Unit) {
+    val q = query.trim()
+    if (q.isEmpty()) {
+        val recent = com.sourabh.jarvistube.data.YtMusic.recent
+        if (recent.isEmpty()) return
+        Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+            Text("Recent searches", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+            recent.take(8).forEach { r ->
+                Row(Modifier.fillMaxWidth().clickable { onSearch(r) }.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.History, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(14.dp))
+                    Text(r, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    IconButton(onClick = { com.sourabh.jarvistube.data.YtMusic.forget(r) }) {
+                        Icon(Icons.Rounded.Close, "Remove", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+        }
+        return
+    }
+    val found by produceState<com.sourabh.jarvistube.data.MusicSuggest?>(null, q) {
+        delay(150) // wait for a pause in typing
+        value = runCatching { com.sourabh.jarvistube.data.YtMusic.suggest(q) }.getOrNull()
+    }
+    val f = found ?: return
+    Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+        f.songs.forEach { s -> SongRow(s, onClick = { com.sourabh.jarvistube.data.YtMusic.remember(q); onPlay(s, f.songs) }) }
+        f.artists.forEach { (name, art) ->
+            Row(
+                Modifier.fillMaxWidth().clickable { com.sourabh.jarvistube.data.YtMusic.remember(name); MusicUi.artist = name }
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Thumb(art, Modifier.size(52.dp).clip(CircleShape))
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("Artist", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        f.texts.forEach { t ->
+            Row(Modifier.fillMaxWidth().clickable { onSearch(t) }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(14.dp))
+                Text(t, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
 
 /**
  * Search results like Spotify's: Songs (best match first), Artists, Albums and Playlists.

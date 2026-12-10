@@ -246,12 +246,17 @@ object MusicForYou {
     suspend fun searchSongs(query: String): List<VideoItem> {
         val words = query.lowercase().split(Regex("\\s+")).filter { it.length >= 2 }
         val found = Music.songs(query)
-        return found.withIndex().sortedWith(compareBy({ -score(it.value, words) }, { it.index })).map { it.value }
+        val phrase = query.lowercase().filter { it.isLetterOrDigit() }
+        return found.withIndex().sortedWith(compareBy({ -score(it.value, words, phrase) }, { it.index })).map { it.value }
     }
 
-    private fun score(v: VideoItem, words: List<String>): Int {
+    /** Every word found counts; the whole query in the title counts more, and most at its start. */
+    private fun score(v: VideoItem, words: List<String>, phrase: String): Int {
         val t = (v.title + " " + v.channel).lowercase()
-        return words.count { t.contains(it) }
+        val title = v.title.lowercase().filter { it.isLetterOrDigit() }
+        return words.count { t.contains(it) } * 2 +
+            (if (phrase.length >= 3 && title.contains(phrase)) 3 else 0) +
+            (if (phrase.length >= 3 && title.startsWith(phrase)) 2 else 0)
     }
 
     suspend fun searchArtists(query: String): List<MusicCard> = searchItems(query, "music_artists") { item ->

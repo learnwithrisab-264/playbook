@@ -36,6 +36,7 @@ class JarvisTubeApp : Application() {
         Graph.player = PlayerController(this, client)
         Graph.study = StudyState(this)
         com.sourabh.jarvistube.data.Music.init(this)
+        com.sourabh.jarvistube.data.YtMusic.init(this)
         com.sourabh.jarvistube.data.Downloads.init(this)
         com.sourabh.jarvistube.data.StudyChannels.init(this)
         com.sourabh.jarvistube.data.WatchHistory.init(this)
