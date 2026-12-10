@@ -354,8 +354,24 @@ object MusicForYou {
         val who = if (Session.isSignedIn) Session.dataKey else null
         if (who == null) { shelves = emptyList(); shelvesFor = null; return }
         if (!force && shelvesFor == who && shelves.isNotEmpty()) return
+        if (shelvesFor != who) shelves = emptyList() // another account's shelves never show
         shelvesLoading = true
         try {
+            // A weak network drops one try now and then: up to three, and what was showing stays
+            // until a new load really has shelves.
+            for (attempt in 0 until 3) {
+                val got = runCatching { homeShelves() }.getOrNull()
+                if (!got.isNullOrEmpty()) { shelves = got; shelvesFor = who; return }
+                if (Session.dataKey != who) return
+                kotlinx.coroutines.delay(1500L * (attempt + 1))
+            }
+        } finally {
+            shelvesLoading = false
+        }
+    }
+
+    private suspend fun homeShelves(): List<MusicShelf> {
+        run {
             val json = post("browse", JSONObject().put("browseId", "FEmusic_home"), signedIn = true)
             val out = ArrayList<MusicShelf>()
             forEach(json, "musicCarouselShelfRenderer") { shelf ->
@@ -373,12 +389,7 @@ object MusicForYou {
                 }
                 if (cards.isNotEmpty()) out += MusicShelf(title, cards)
             }
-            shelves = out
-            shelvesFor = who
-        } catch (e: Exception) {
-            if (force || shelves.isEmpty()) shelves = emptyList()
-        } finally {
-            shelvesLoading = false
+            return out
         }
     }
 
@@ -498,10 +509,14 @@ object MusicForYou {
                     .header("Authorization", "SAPISIDHASH ${ts}_${sha1("$ts $sapisid $MUSIC")}")
                     .header("X-Goog-AuthUser", "0")
             }
-            Graph.http.newCall(req.build()).execute().use { r ->
-                if (!r.isSuccessful) throw java.io.IOException("HTTP ${r.code}")
+            // One more try after a dropped connection or a server hiccup (5xx), as a weak
+            // network often gives; a 4xx answer won't change, so it isn't retried.
+            val built = req.build()
+            fun once(): JSONObject = Graph.http.newCall(built).execute().use { r ->
+                if (!r.isSuccessful) throw (if (r.code >= 500) java.io.IOException("HTTP ${r.code}") else IllegalStateException("HTTP ${r.code}"))
                 JSONObject(r.body?.string() ?: throw java.io.IOException("Empty response"))
             }
+            try { once() } catch (e: java.io.IOException) { Thread.sleep(800); once() }
         }
 
     private fun runs(o: JSONObject?): String {

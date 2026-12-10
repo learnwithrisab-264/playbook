@@ -34,7 +34,8 @@ object Related {
         if (ready.containsKey(video.url) || !loading.add(video.url)) return
         scope.launch {
             try {
-                ready[video.url] = build(info, video)
+                // Never swap YouTube's list for an empty one.
+                build(info, video).takeIf { it.isNotEmpty() }?.let { ready[video.url] = it }
                 while (ready.size > 30) ready.remove(ready.keys.first())
             } catch (_: Exception) {
                 // Keeps YouTube's own list, ranked by topic.
@@ -64,8 +65,9 @@ object Related {
         // Re-uploads of this same video by other channels (same title) are just noise.
         val sameTitle = squash(info.name ?: video.title)
         out.values.removeAll { squash(it.title) == sameTitle }
-        // Too few? Fill up with the closest of the rest.
-        if (out.size < 12) scored.filter { it.second > 0 }.sortedByDescending { it.second }.forEach { (v, _) ->
+        // Too few? Fill up with the rest of YouTube's own list, closest first. Songs and many other
+        // videos share few words with what YouTube suggests, and an empty list is worse.
+        if (out.size < 12) scored.sortedByDescending { it.second }.forEach { (v, _) ->
             if (out.size < 20 && v.url != video.url) out.putIfAbsent(v.url, v)
         }
         return out.values.toList()
