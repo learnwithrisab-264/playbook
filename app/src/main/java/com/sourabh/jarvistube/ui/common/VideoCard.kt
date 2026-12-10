@@ -73,13 +73,13 @@ fun VideoCard(
 
     fun toast(msg: String) = android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_SHORT).show()
 
-    // On screen for a moment: get it ready, so a tap starts playing at once. Not on mobile data or
-    // in low data mode: there every card scrolled past would cost a video page of data (your
-    // finger touching the card still starts it early).
-    val prefetchOnSight = !com.sourabh.jarvistube.AppSettings.lowData && !com.sourabh.jarvistube.AppSettings.onMobileData
-    if (prefetchOnSight && !video.isLive && !video.isShort) androidx.compose.runtime.LaunchedEffect(video.url) {
+    // On screen for a moment: get it ready, so a tap starts playing at once.
+    if (!video.isLive && !video.isShort) androidx.compose.runtime.LaunchedEffect(video.url) {
         kotlinx.coroutines.delay(900)
         com.sourabh.jarvistube.data.Repo.prefetch(video.url)
+        // Still here a moment later (you stopped on it, not scrolled past): its first seconds too.
+        kotlinx.coroutines.delay(1300)
+        com.sourabh.jarvistube.data.Repo.preloadStart(video.url, video)
     }
 
     // Edge-to-edge thumbnail, then avatar / title / meta / ⋮ — the layout people already know.

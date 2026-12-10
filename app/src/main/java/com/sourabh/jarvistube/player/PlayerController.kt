@@ -622,7 +622,7 @@ class PlayerController(val app: Context, http: OkHttpClient) {
      * picture and sound goes into the media cache ahead of time (the same files and cache keys
      * playback uses), so a swipe plays at once instead of showing a spinner.
      */
-    fun preloadShort(video: VideoItem, info: StreamInfo) {
+    fun preloadShort(video: VideoItem, info: StreamInfo, bytes: Long = 512L * 1024) {
         // Shorts always start at once; in low data mode the bit loaded ahead is low quality (small).
         val default = com.sourabh.jarvistube.AppSettings.defaultQuality
         val quality = (if (default <= 0) autoHeight() else default)
@@ -641,7 +641,7 @@ class PlayerController(val app: Context, http: OkHttpClient) {
             jobs.forEach { (url, k) ->
                 runCatching {
                     val spec = androidx.media3.datasource.DataSpec.Builder()
-                        .setUri(url).setPosition(0).setLength(512L * 1024).setKey(k).build()
+                        .setUri(url).setPosition(0).setLength(bytes).setKey(k).build()
                     androidx.media3.datasource.cache.CacheWriter(cachedFactory.createDataSource(), spec, null, null).cache()
                 }
             }
@@ -739,9 +739,29 @@ class PlayerController(val app: Context, http: OkHttpClient) {
         app.stopService(Intent(app, PlaybackService::class.java))
     }
 
+    /**
+     * The video's details, without making you wait on a stalled connection: a request that hasn't
+     * answered in 8 s is dropped and asked again (fresh connection), and a failed one is tried
+     * again once, before any error shows.
+     */
+    private suspend fun loadInfo(url: String): StreamInfo {
+        for (limit in longArrayOf(8_000, 15_000)) {
+            try {
+                return kotlinx.coroutines.withTimeout(limit) { Repo.streamInfo(url) }
+            } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
+                Repo.forget(url)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Repo.forget(url)
+            }
+        }
+        return Repo.streamInfo(url)
+    }
+
     private suspend fun resolve(video: VideoItem, startMs: Long) {
         try {
-            val info = Repo.streamInfo(video.url)
+            val info = loadInfo(video.url)
             // Saved here, for every video that really starts, with its full title and channel.
             // Songs from the Music tab never go into History (the Music tab has Recently played).
             if (!musicMode) com.sourabh.jarvistube.data.WatchHistory.add(

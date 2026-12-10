@@ -122,6 +122,17 @@ object Repo {
         }
     }
 
+    /**
+     * A video you have stopped on: besides its details, the first moments of its picture and
+     * sound go into the media cache (the same files playback reads), so a tap plays at once.
+     */
+    fun preloadStart(url: String, video: VideoItem) {
+        if (!valid(cache[url])) start(url, prefetchGate)
+        cache[url]?.deferred?.let { d ->
+            scope.launch { runCatching { Graph.player.preloadShort(video, d.await(), 320L * 1024) } }
+        }
+    }
+
     /** Your finger is on a video: fetch it now, ahead of any background work. */
     fun prefetchNow(url: String) {
         val e = cache[url]

@@ -32,7 +32,8 @@ class JarvisTubeApp : Application(), coil3.SingletonImageLoader.Factory {
                     okhttp3.Dns.SYSTEM.lookup(hostname).sortedBy { it is java.net.Inet6Address }
             })
             .connectTimeout(8, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
+            // A stalled answer is given up on sooner (and asked again), not waited on for 30 s.
+            .readTimeout(15, TimeUnit.SECONDS)
             .build()
         Graph.http = client
         com.sourabh.jarvistube.data.TrustedClock.init(this)
