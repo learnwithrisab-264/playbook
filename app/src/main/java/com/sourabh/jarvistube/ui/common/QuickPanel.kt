@@ -38,7 +38,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.AccountCircle
-import androidx.compose.material.icons.rounded.DataSaverOn
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Home
@@ -177,26 +176,20 @@ fun QuickPanelHost(vm: TubeViewModel) {
                     modifier = Modifier.fillMaxWidth().padding(start = 6.dp, top = 10.dp, bottom = 2.dp))
                 // Switches: coloured when on, grey when off; a tap flips them.
                 GridRow {
-                    GridIcon(Icons.Rounded.DataSaverOn, "Low data", Color(0xFF0288D1), on = AppSettings.lowData) {
-                        AppSettings.updateDataSaver(if (AppSettings.lowData) "off" else "on")
-                    }
                     GridIcon(Icons.Rounded.Lightbulb, if (VisualMode.locked) "Study mode · Locked" else "Study mode", Color(0xFFF9A825), on = VisualMode.on) {
                         if (!VisualMode.locked) VisualMode.switch(!VisualMode.on)
                     }
-                }
-                GridRow {
                     GridIcon(Icons.Rounded.PlayCircle, "Shorts tab", Color(0xFFE53935), on = AppSettings.showShorts) {
                         AppSettings.updateShowShorts(!AppSettings.showShorts)
                     }
+                }
+                GridRow {
                     GridIcon(Icons.Rounded.LibraryMusic, "Music tab", Color(0xFF1DB954), on = AppSettings.showMusic) {
                         AppSettings.updateShowMusic(!AppSettings.showMusic)
                     }
-                }
-                GridRow {
                     GridIcon(Icons.Rounded.Lightbulb, "Study tab", Color(0xFFD81B60), on = VisualMode.tabShown) {
                         VisualMode.showTab(!VisualMode.tabShown)
                     }
-                    Spacer(Modifier.width(104.dp))
                 }
             }
         }

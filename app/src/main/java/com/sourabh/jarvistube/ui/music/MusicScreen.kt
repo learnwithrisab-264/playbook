@@ -95,7 +95,6 @@ fun MusicScreen(bottomPadding: Dp) {
     var newPlaylist by remember { mutableStateOf(false) }
     /** A search you made: its results page (Songs, Artists, Albums, Playlists). */
     var searching by rememberSaveable { mutableStateOf<String?>(null) }
-    var showYear by remember { mutableStateOf(false) }
     if (newPlaylist) NewPlaylistDialog(onDismiss = { newPlaylist = false })
 
     /** Opens one of your own lists (Liked Songs, Downloaded, a playlist): it stays up to date. */
@@ -147,10 +146,6 @@ fun MusicScreen(bottomPadding: Dp) {
 
     BackHandler(enabled = list != null && !MusicUi.playerOpen && MusicUi.artist == null) { list = null }
 
-    if (showYear) {
-        YearInMusicScreen(bottomPadding, onBack = { showYear = false })
-        return
-    }
     if (list == null && searching != null) {
         MusicSearchPage(searching!!, bottomPadding, onBack = { searching = null }, openWith = { t, load -> openWith(t, load) })
         return
@@ -225,7 +220,17 @@ fun MusicScreen(bottomPadding: Dp) {
                     }
                 }
             }
-            item(key = "year:$openedAt") { YearCard(onOpen = { showYear = true }) }
+            // Your Recap, always here (kept on the phone once YouTube Music has shown it).
+            if (MusicForYou.recaps.isNotEmpty()) {
+                item(key = "recapTitle") { SectionTitle("Your Recap") }
+                item(key = "recapRow") {
+                    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        items(MusicForYou.recaps, key = { c -> "recap:" + (c.playlistId ?: c.albumId ?: c.title) }) { c ->
+                            MixCard(c.title, c.subtitle, c.art) { openWith(c.title) { MusicForYou.open(c) } }
+                        }
+                    }
+                }
+            }
             if (Music.recent.isNotEmpty()) {
                 item { SectionTitle("Recently played") }
                 item {

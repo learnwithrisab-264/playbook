@@ -46,15 +46,6 @@ data class ArtistPage(
     val singles: List<MusicCard>
 )
 
-/** Your year in music: plays, minutes, top songs (with plays) and top artists (name, plays, picture). */
-data class YearStats(
-    val year: Int,
-    val plays: Int,
-    val minutes: Long,
-    val topSongs: List<Pair<VideoItem, Int>>,
-    val topArtists: List<Triple<String, Int, String?>>,
-    val differentSongs: Int
-)
 
 /** A mix made from what you play in this app, opened like a playlist. */
 data class LocalMix(val title: String, val subtitle: String, val art: String?, val load: suspend () -> List<VideoItem>)
@@ -78,6 +69,61 @@ object MusicForYou {
     /** Every play with its time and length, for "Your year in music". */
     private class Play(val url: String, val at: Long, val sec: Long)
     private val log = ArrayList<Play>()
+
+    /**
+     * Your YouTube Music Recaps (the year's and each season's playlists made for you). YouTube
+     * shows them only now and then; they are kept on the phone for each account, so the Recap
+     * section in the Music tab is always there.
+     */
+    var recaps by mutableStateOf<List<MusicCard>>(emptyList()); private set
+    private var recapsFor: String? = null
+
+    private fun recapKey(who: String) = "recaps:$who"
+
+    private fun showRecapsOf(who: String) {
+        if (recapsFor == who || !::prefs.isInitialized) return
+        recapsFor = who
+        recaps = runCatching {
+            val a = JSONArray(prefs.getString(recapKey(who), "[]"))
+            (0 until a.length()).map { i ->
+                val o = a.getJSONObject(i)
+                MusicCard(
+                    o.getString("t"), o.optString("s"), o.optString("a").ifEmpty { null },
+                    o.optString("v").ifEmpty { null }, o.optString("p").ifEmpty { null }, o.optString("al").ifEmpty { null }
+                )
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    /** New Recaps first; older ones stay (a season's Recap is still yours when YouTube stops showing it). */
+    private fun keepRecaps(who: String, found: List<MusicCard>) {
+        if (found.isEmpty() || !::prefs.isInitialized) return
+        val merged = (found + recaps).distinctBy { it.playlistId ?: it.albumId ?: it.title }.take(12)
+        recaps = merged
+        val a = JSONArray()
+        merged.forEach { c ->
+            a.put(JSONObject().put("t", c.title).put("s", c.subtitle).put("a", c.art ?: "")
+                .put("v", c.videoId ?: "").put("p", c.playlistId ?: "").put("al", c.albumId ?: ""))
+        }
+        prefs.edit().putString(recapKey(who), a.toString()).apply()
+    }
+
+    /**
+     * Your Recaps straight from your account, for when the Music home doesn't show them: YouTube
+     * Music's Recap page, else the Recap playlists in your library.
+     */
+    private suspend fun fetchRecaps(): List<MusicCard> {
+        // The Recaps shelf sits further down YouTube Music's home: its "load more" pages.
+        var json = post("browse", JSONObject().put("browseId", "FEmusic_home"), signedIn = true)
+        repeat(5) {
+            shelvesOf(json).filter { it.title.contains("recap", ignoreCase = true) }.flatMap { it.cards }
+                .takeIf { it.isNotEmpty() }?.let { return it }
+            var token: String? = null
+            forEach(json, "nextContinuationData") { if (token == null) token = it.optString("continuation").ifEmpty { null } }
+            json = post("browse", JSONObject().put("continuation", token ?: return emptyList()), signedIn = true)
+        }
+        return emptyList()
+    }
 
     /** Account shelves, loaded once per app run (and on refresh). */
     var shelves by mutableStateOf<List<MusicShelf>>(emptyList()); private set
@@ -144,21 +190,6 @@ object MusicForYou {
         prefs.edit().putString("log", arr.toString()).apply()
     }
 
-    /** "Your year in music": what you played in the Music tab during [year]. */
-    fun yearStats(year: Int = java.time.Year.now().value): YearStats {
-        val zone = java.time.ZoneId.systemDefault()
-        val inYear = log.filter { java.time.Instant.ofEpochMilli(it.at).atZone(zone).year == year }
-        val songOf = plays.mapValues { it.value.second }
-        val bySong = inYear.groupingBy { it.url }.eachCount()
-        val topSongs = bySong.entries.sortedByDescending { it.value }.mapNotNull { e -> songOf[e.key]?.let { it to e.value } }
-        val byArtist = inYear.mapNotNull { songOf[it.url] }.groupBy { mainArtist(it) }.filterKeys { it.isNotBlank() }
-        val topArtists = byArtist.entries.sortedByDescending { it.value.size }.map { (name, list) ->
-            Triple(name, list.size, list.groupingBy { it.url }.eachCount().maxByOrNull { it.value }?.key?.let { songOf[it]?.thumb })
-        }
-        // A song without a known length counts as three minutes.
-        val minutes = inYear.sumOf { if (it.sec > 0) it.sec else 180L } / 60
-        return YearStats(year, inYear.size, minutes, topSongs.take(5), topArtists.take(5), bySong.size)
-    }
 
     private fun mainArtist(v: VideoItem) = v.channel.split(",", "&", " x ", " feat", " ft.").first().trim()
 
@@ -337,7 +368,7 @@ object MusicForYou {
                 views = -1, uploaded = null, isLive = false
             )
         }
-        return out.distinctBy { it.url }.filterNot(ContentFilter::hides)
+        return onceEach(out).filterNot(ContentFilter::hides)
     }
 
     /** An album's songs: its playlist, then the queue. */
@@ -378,7 +409,8 @@ object MusicForYou {
     /** YouTube Music's home for the signed-in account (once per run; [force] to refresh). */
     suspend fun loadShelves(force: Boolean = false) {
         val who = if (Session.isSignedIn) Session.dataKey else null
-        if (who == null) { shelves = emptyList(); shelvesFor = null; return }
+        if (who == null) { shelves = emptyList(); shelvesFor = null; recaps = emptyList(); recapsFor = null; return }
+        showRecapsOf(who)
         if (!force && shelvesFor == who && shelves.isNotEmpty()) return
         if (shelvesFor != who) shelves = emptyList() // another account's shelves never show
         shelvesLoading = true
@@ -387,7 +419,13 @@ object MusicForYou {
             // until a new load really has shelves.
             for (attempt in 0 until 3) {
                 val got = runCatching { homeShelves() }.getOrNull()
-                if (!got.isNullOrEmpty()) { shelves = got; shelvesFor = who; return }
+                if (!got.isNullOrEmpty()) {
+                    shelves = got.filterNot { it.title.contains("recap", ignoreCase = true) }
+                    shelvesFor = who
+                    val onHome = got.filter { it.title.contains("recap", ignoreCase = true) }.flatMap { it.cards }
+                    keepRecaps(who, onHome.ifEmpty { if (recaps.isEmpty()) runCatching { fetchRecaps() }.getOrDefault(emptyList()) else emptyList() })
+                    return
+                }
                 if (Session.dataKey != who) return
                 kotlinx.coroutines.delay(1500L * (attempt + 1))
             }
@@ -396,27 +434,28 @@ object MusicForYou {
         }
     }
 
-    private suspend fun homeShelves(): List<MusicShelf> {
-        run {
-            val json = post("browse", JSONObject().put("browseId", "FEmusic_home"), signedIn = true)
-            val out = ArrayList<MusicShelf>()
-            forEach(json, "musicCarouselShelfRenderer") { shelf ->
-                val title = runs(
-                    shelf.optJSONObject("header")?.optJSONObject("musicCarouselShelfBasicHeaderRenderer")?.optJSONObject("title")
-                ).ifEmpty { return@forEach }
-                // No trending sections in the Music tab, ever.
-                if (title.contains("trending", ignoreCase = true)) return@forEach
-                val cards = ArrayList<MusicCard>()
-                val items = shelf.optJSONArray("contents") ?: return@forEach
-                for (i in 0 until items.length()) {
-                    val it = items.optJSONObject(i) ?: continue
-                    it.optJSONObject("musicResponsiveListItemRenderer")?.let(::songCard)?.let(cards::add)
-                    it.optJSONObject("musicTwoRowItemRenderer")?.let(::twoRowCard)?.let(cards::add)
-                }
-                if (cards.isNotEmpty()) out += MusicShelf(title, cards)
+    private suspend fun homeShelves(): List<MusicShelf> =
+        shelvesOf(post("browse", JSONObject().put("browseId", "FEmusic_home"), signedIn = true))
+
+    /** The shelves (title and cards) in one page of YouTube Music's home. */
+    private fun shelvesOf(json: JSONObject): List<MusicShelf> {
+        val out = ArrayList<MusicShelf>()
+        forEach(json, "musicCarouselShelfRenderer") { shelf ->
+            val title = runs(
+                shelf.optJSONObject("header")?.optJSONObject("musicCarouselShelfBasicHeaderRenderer")?.optJSONObject("title")
+            ).ifEmpty { return@forEach }
+            // No trending sections in the Music tab, ever.
+            if (title.contains("trending", ignoreCase = true)) return@forEach
+            val cards = ArrayList<MusicCard>()
+            val items = shelf.optJSONArray("contents") ?: return@forEach
+            for (i in 0 until items.length()) {
+                val it = items.optJSONObject(i) ?: continue
+                it.optJSONObject("musicResponsiveListItemRenderer")?.let(::songCard)?.let(cards::add)
+                it.optJSONObject("musicTwoRowItemRenderer")?.let(::twoRowCard)?.let(cards::add)
             }
-            return out
+            if (cards.isNotEmpty()) out += MusicShelf(title, cards)
         }
+        return out
     }
 
     private fun songCard(r: JSONObject): MusicCard? {
@@ -506,7 +545,46 @@ object MusicForYou {
     /** The songs behind a card that isn't a single song. */
     suspend fun open(card: MusicCard): List<VideoItem> = when {
         card.albumId != null -> album(card.albumId)
+        // A real playlist (yours, a Recap, an editor's): exactly its songs, in its order. Mixes
+        // and radios ("RD…") only exist as an Up next list.
+        card.playlistId != null && !card.playlistId.startsWith("RD") ->
+            runCatching { playlist(card.playlistId) }.getOrDefault(emptyList()).ifEmpty { queue(card.videoId, card.playlistId) }
         else -> queue(card.videoId, card.playlistId)
+    }
+
+    /** A playlist's songs as the playlist lists them (all pages), each song once. */
+    suspend fun playlist(playlistId: String): List<VideoItem> {
+        val out = ArrayList<VideoItem>()
+        var json = post("browse", JSONObject().put("browseId", "VL$playlistId"))
+        repeat(10) { page ->
+            // Page one: only the playlist's own list, not the "Suggestions" shelf under it.
+            var scope: JSONObject = json
+            if (page == 0) forEach(json, "musicPlaylistShelfRenderer") { scope = it }
+            forEach(scope, "musicResponsiveListItemRenderer") { r ->
+                songCard(r)?.asSong()?.let { song ->
+                    val len = runs(r.optJSONArray("fixedColumns")?.optJSONObject(0)
+                        ?.optJSONObject("musicResponsiveListItemFixedColumnRenderer")?.optJSONObject("text"))
+                    out += song.copy(durationSec = clockSeconds(len))
+                }
+            }
+            var token: String? = null
+            forEach(json, "continuationItemRenderer") { c ->
+                if (token == null) forEach(c, "continuationCommand") { token = it.optString("token").ifEmpty { null } }
+            }
+            if (token == null) forEach(json, "nextContinuationData") { if (token == null) token = it.optString("continuation").ifEmpty { null } }
+            json = post("browse", JSONObject().put("continuation", token ?: return onceEach(out)))
+        }
+        return onceEach(out)
+    }
+
+    /**
+     * Each song once: the same video, or the same song under another video (its music video,
+     * a re-upload), which YouTube's lists often carry twice.
+     */
+    fun onceEach(songs: List<VideoItem>): List<VideoItem> {
+        fun key(v: VideoItem) = v.title.lowercase().replace(Regex("""\(.*?\)|\[.*?]"""), "").filter { it.isLetterOrDigit() } +
+            "|" + v.channel.substringBefore(",").substringBefore(" & ").lowercase().filter { it.isLetterOrDigit() }
+        return songs.distinctBy { it.url }.distinctBy(::key)
     }
 
     // ---- YouTube Music's web API ----
