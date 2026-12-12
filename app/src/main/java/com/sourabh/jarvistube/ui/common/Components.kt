@@ -109,22 +109,34 @@ fun shimmerBrush(): Brush {
     )
 }
 
-private val BIG_THUMB = Regex("/(maxresdefault|sddefault|hq720|hqdefault|hq2|frame0)[^/]*[.](jpg|webp)")
+/** A wide video picture on YouTube's image server (Shorts' upright "oar" pictures are left alone). */
+private val YT_VIDEO_ID = Regex("""i\.ytimg\.com/vi(?:_webp)?/([^/]+)/(?:hq720|maxresdefault|sddefault|hqdefault|mqdefault|default)[^/]*$""")
 
-private val YT_JPG = Regex("""i\.ytimg\.com/vi/([^/]+)/([a-z0-9_]+)\.jpg(\?.*)?$""")
+/**
+ * The pictures to try for a thumbnail, best fit first, the original link last (so a picture
+ * always shows). YouTube's WebP copies are about half the data of its JPGs:
+ *  - Wi-Fi: the sharp 1280 px one;
+ *  - mobile data: the 640 px one (about a fifth of the data, still clear on a phone), then 480 px;
+ *  - low data mode: the 320 px one.
+ */
+internal fun thumbCandidates(url: String?, low: Boolean, mobile: Boolean): List<String?> {
+    val id = url?.let { YT_VIDEO_ID.find(it)?.groupValues?.get(1) } ?: return listOf(url)
+    fun webp(name: String) = "https://i.ytimg.com/vi_webp/$id/$name.webp"
+    return when {
+        low -> listOf(webp("mqdefault"), "https://i.ytimg.com/vi/$id/mqdefault.jpg", url)
+        mobile -> listOf(webp("sddefault"), webp("hqdefault"), url)
+        else -> listOf(webp("hq720"), url)
+    }.distinct()
+}
 
 @Composable
 fun Thumb(url: String?, modifier: Modifier = Modifier) {
-    // Low data mode: YouTube's small picture of the video (about a tenth of the size of the HD one).
     val low = com.sourabh.jarvistube.AppSettings.lowData
-    // YouTube's WebP copy of the same picture: about half the data of the JPG (what the YouTube
-    // app loads). If a video has no WebP copy, the JPG is used.
-    var webpFailed by androidx.compose.runtime.remember(url) { androidx.compose.runtime.mutableStateOf(false) }
-    val src = androidx.compose.runtime.remember(url, low, webpFailed) {
-        val small = if (url != null && low && url.contains("i.ytimg.com/vi/")) url.replace(BIG_THUMB, "/mqdefault.jpg").substringBefore("?") else url
-        if (small != null && !webpFailed) YT_JPG.find(small)?.let { m -> "https://i.ytimg.com/vi_webp/${m.groupValues[1]}/${m.groupValues[2]}.webp" } ?: small
-        else small
-    }
+    val mobile = com.sourabh.jarvistube.AppSettings.onMobileData
+    val candidates = androidx.compose.runtime.remember(url, low, mobile) { thumbCandidates(url, low, mobile) }
+    // A picture a video doesn't have (404) moves on to the next one.
+    var tried by androidx.compose.runtime.remember(candidates) { androidx.compose.runtime.mutableStateOf(0) }
+    val src = candidates.getOrNull(tried) ?: candidates.last()
     val context = LocalContext.current
     // Built once per picture, not again on every redraw while scrolling.
     val request = androidx.compose.runtime.remember(src) { ImageRequest.Builder(context).data(src).crossfade(true).build() }
@@ -132,7 +144,7 @@ fun Thumb(url: String?, modifier: Modifier = Modifier) {
         model = request,
         contentDescription = null,
         contentScale = ContentScale.Crop,
-        onError = { if (src?.contains("/vi_webp/") == true) webpFailed = true },
+        onError = { if (tried < candidates.lastIndex) tried++ },
         modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant)
     )
 }

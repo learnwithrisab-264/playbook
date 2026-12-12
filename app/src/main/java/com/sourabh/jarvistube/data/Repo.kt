@@ -129,9 +129,12 @@ object Repo {
     fun preloadStart(url: String, video: VideoItem) {
         if (!valid(cache[url])) start(url, prefetchGate)
         cache[url]?.deferred?.let { d ->
-            scope.launch { runCatching { Graph.player.preloadShort(video, d.await(), 320L * 1024) } }
+            // One at a time: on a slow connection it never crowds out the thumbnails or the
+            // video you actually tap.
+            scope.launch { runCatching { val info = d.await(); preloadGate.withPermit { Graph.player.preloadShort(video, info, 320L * 1024) } } }
         }
     }
+    private val preloadGate = Semaphore(1)
 
     /** Your finger is on a video: fetch it now, ahead of any background work. */
     fun prefetchNow(url: String) {

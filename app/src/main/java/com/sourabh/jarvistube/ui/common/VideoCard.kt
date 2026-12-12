@@ -75,10 +75,10 @@ fun VideoCard(
 
     // On screen for a moment: get it ready, so a tap starts playing at once.
     if (!video.isLive && !video.isShort) androidx.compose.runtime.LaunchedEffect(video.url) {
-        kotlinx.coroutines.delay(900)
+        kotlinx.coroutines.delay(400)
         com.sourabh.jarvistube.data.Repo.prefetch(video.url)
         // Still here a moment later (you stopped on it, not scrolled past): its first seconds too.
-        kotlinx.coroutines.delay(1300)
+        kotlinx.coroutines.delay(800)
         com.sourabh.jarvistube.data.Repo.preloadStart(video.url, video)
     }
 
