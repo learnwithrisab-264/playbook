@@ -273,8 +273,8 @@ fun SettingsScreen(
                 )
                 SettingRow(
                     Icons.Rounded.DarkMode, "Appearance",
-                    if (com.sourabh.jarvistube.ui.theme.EpicTheme.of(AppSettings.themeKey).lightOnly) "Ayodhya is always light"
-                    else AppSettings.appearanceName,
+                    com.sourabh.jarvistube.ui.theme.EpicTheme.of(AppSettings.themeKey).takeIf { it.lightOnly }?.let { "${it.title} is always light" }
+                        ?: AppSettings.appearanceName,
                     onClick = { appearanceDialog = true }
                 )
             }
